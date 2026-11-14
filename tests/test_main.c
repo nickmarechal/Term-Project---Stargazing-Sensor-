@@ -16,6 +16,7 @@ int main(void)
     test_convert();
     test_verdict();
     test_ephemeris();
+    test_features();
 
     printf("%d checks, %d failed\n", check_count, check_failures);
     return check_failures == 0 ? 0 : 1;

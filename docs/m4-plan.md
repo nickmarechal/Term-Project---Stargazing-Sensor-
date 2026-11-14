@@ -60,6 +60,9 @@ a Mac. The numbers on disk are pinned by `tests/test_verdict.c`.
 3. `classify`, then the state machine; write STATE on change and at least every 10 minutes.
 4. **`synthetic` in means `DSM_FLAG_SYNTHETIC` out**, on every FEATURE and STATE record.
 5. Clock unsynced: `clock_synced = false`, `DSM_FLAG_CLOCK_UNSYNC` on the records.
+6. `features_push` needs each sensor's records in order and only once. If `fusiond` rebuilds its
+   windows from stored records after a restart, it must skip ring records already seen, by (source,
+   run, seq), or the repeat looks like a reboot and that sensor's windows start over.
 
 Payloads: [`record-and-ipc.md`](record-and-ipc.md) § Payloads.
 

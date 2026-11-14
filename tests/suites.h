@@ -10,5 +10,6 @@ void test_dsq(void);
 void test_convert(void);
 void test_verdict(void);
 void test_ephemeris(void);
+void test_features(void);
 
 #endif

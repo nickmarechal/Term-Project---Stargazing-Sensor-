@@ -43,8 +43,8 @@ SENSOR_LINUX_HDR := src/sensors/i2c.h src/sensors/chips.h src/sensors/daemon.h
 SENSOR_BIN       := build/skyd build/cloudd build/envd build/sensorcheck
 
 # --- analysis (src/analysis; portable). Interfaces are in docs/m4-plan.md. ---
-ANALYSIS_SRC  := src/analysis/ephemeris.c
-ANALYSIS_TSRC := tests/test_verdict.c tests/test_ephemeris.c
+ANALYSIS_SRC  := src/analysis/ephemeris.c src/analysis/features.c
+ANALYSIS_TSRC := tests/test_verdict.c tests/test_ephemeris.c tests/test_features.c
 ANALYSIS_HDR  := src/analysis/ephemeris.h src/analysis/features.h src/analysis/verdict.h \
                  tests/data/ephemeris_reference.inc
 

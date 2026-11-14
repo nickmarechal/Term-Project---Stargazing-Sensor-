@@ -9,6 +9,30 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-11-06 — N2: features (Nick)
+
+- **`src/analysis/features.c`:** raw SAMPLEs in, a snapshot out: `sky_rel`, `sky_sigma`, `d_t`, `d_t_corr`,
+  `d_t_sigma`, `dew_margin`, `press_trend`, plus each sensor's staleness, completeness and counts.
+- **Fixed memory:** one summary per minute per sensor, 181 slots, one allocation of 17,520 bytes on
+  macOS. Windows use finished minutes only, and a minute counts only with at least half its samples.
+- **Decision to check on real data: `d_t` uses the MLX90614's die temperature, not the BME280's air
+  temperature.** Same chip and moment, and it survives `envd` dying, but the die may run warmer than
+  the air (especially in an enclosure). Unmeasured.
+- **Not fitted: `d_t_corr` equals `d_t`** and `d_t_corr_fitted` is false. The humidity correction needs
+  real clear nights, humid and dry. **All test inputs are invented numbers, so nothing here says the
+  features separate clear from cloudy.** That needs real sky data.
+- **Verified on macOS only:** `make test` 834 checks, 0 failed; `make asan` clean. Not yet built on
+  Linux or the Pi.
+- **Deliberate breakages, each with a forced rebuild:** 30+ tried. Two survived and showed real test
+  gaps (a reboot landing on the old boot's minute numbers), now covered. The rest of the survivors are
+  covered by a second check: `isfinite` behind the 0 %RH and 0-count checks, and unsigned wraparound
+  behind the pre-reboot staleness check.
+- **Limit:** a reboot is only seen if the clock reads lower than that sensor's last record. If a boot
+  was so short that the next boot's first record reads a later clock, the reboot goes unseen and the
+  two boots mix. `features_push` also needs each sensor's records in order and once (`m4-plan.md`).
+
+---
+
 ## 2026-11-06 — N1: sun and moon position (Nick)
 
 - **`src/analysis/ephemeris.c`:** sun and moon altitude and the moon's lit fraction, from The Astronomical
