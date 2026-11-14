@@ -9,6 +9,23 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-11-14 — N3, first half: synthetic scenes + `mkscene` (Nick)
+
+- **`tests/scenes.{c,h}` + `build/mkscene`:** 5 made-up 2-hour nights as real store files: `clear-dark`,
+  `overcast-dark` (darker than clear, but `d_t` small: the core fusion case), `moonrise`, `passing-cloud`,
+  `ir-missing` (3 FAULTs, 10 minutes gone, restart as run 1). `mkscene list`, `mkscene <scene> <file>`.
+- **Labeled and walled off:** every record is `SYNTHETIC`; `mkscene` refuses an existing file, so a scene
+  can't be appended to real data. **The numbers are invented** and prove code paths, never accuracy.
+- **Real nights:** each scene is set where the sun and moon really are what it claims (2026-11-19 02:00
+  MST for the dark scenes, 2026-11-27 19:00 MST for moonrise), checked with the ephemeris in the test.
+- **Same bytes on any machine:** own xorshift generator rather than `rand()`. Two files of one scene
+  differ only in the header's creation time (checked with `cmp -i 24`).
+- **Verified on macOS only:** `make test` 950 checks, 0 failed; `make asan` clean; `make all` builds
+  `mkscene`. 10 deliberate breakages, all caught. Not yet built on Linux; `M_PI` was avoided because
+  Linux hides it under `_POSIX_C_SOURCE`.
+
+---
+
 ## 2026-11-06 — N2: features (Nick)
 
 - **`src/analysis/features.c`:** raw SAMPLEs in, a snapshot out: `sky_rel`, `sky_sigma`, `d_t`, `d_t_corr`,

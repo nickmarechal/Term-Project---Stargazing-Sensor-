@@ -44,9 +44,10 @@ SENSOR_BIN       := build/skyd build/cloudd build/envd build/sensorcheck
 
 # --- analysis (src/analysis; portable). Interfaces are in docs/m4-plan.md. ---
 ANALYSIS_SRC  := src/analysis/ephemeris.c src/analysis/features.c
-ANALYSIS_TSRC := tests/test_verdict.c tests/test_ephemeris.c tests/test_features.c
+ANALYSIS_TSRC := tests/test_verdict.c tests/test_ephemeris.c tests/test_features.c \
+                 tests/test_scenes.c tests/scenes.c
 ANALYSIS_HDR  := src/analysis/ephemeris.h src/analysis/features.h src/analysis/verdict.h \
-                 tests/data/ephemeris_reference.inc
+                 tests/data/ephemeris_reference.inc tests/scenes.h
 
 SRC  := $(COMMON_SRC) $(STORE_SRC) $(DSQ_LIB) $(SENSOR_SRC) $(ANALYSIS_SRC)
 TSRC := tests/test_main.c $(COMMON_TSRC) $(STORE_TSRC) $(SENSOR_TSRC) $(ANALYSIS_TSRC)
@@ -65,8 +66,8 @@ ifeq ($(UNAME),Linux)
 LINUX_BIN += $(SENSOR_BIN)
 endif
 
-## all: build the test binary and dsq (and stored + its integration test on Linux)
-all: $(TESTBIN) build/dsq $(LINUX_BIN)
+## all: build the test binary, dsq and mkscene (and stored + its integration test on Linux)
+all: $(TESTBIN) build/dsq build/mkscene $(LINUX_BIN)
 
 $(TESTBIN): $(SRC) $(TSRC) $(HDR)
 	@mkdir -p build
@@ -75,6 +76,12 @@ $(TESTBIN): $(SRC) $(TSRC) $(HDR)
 build/dsq: $(DSQ_SRC) $(DSQ_LIB) $(COMMON_SRC) $(STORE_SRC) $(COMMON_HDR) $(STORE_HDR)
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(DSQ_SRC) $(DSQ_LIB) $(COMMON_SRC) $(STORE_SRC) -o $@
+
+# Test tool: writes made-up, SYNTHETIC-labeled nights (tests/scenes.h).
+build/mkscene: tools/mkscene.c tests/scenes.c tests/scenes.h $(COMMON_SRC) $(STORE_SRC) $(ANALYSIS_SRC) \
+               $(COMMON_HDR) $(STORE_HDR) $(ANALYSIS_HDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) tools/mkscene.c tests/scenes.c $(COMMON_SRC) $(STORE_SRC) $(ANALYSIS_SRC) -o $@ -lm
 
 build/stored: $(STORED_SRC) $(COMMON_SRC) $(STORE_SRC) $(COMMON_HDR) $(STORE_HDR)
 	@mkdir -p build
