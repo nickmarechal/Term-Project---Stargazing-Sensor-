@@ -9,6 +9,26 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-11-16 — N3, second half: `dsq analyze` (Nick)
+
+- **`dsq analyze <file> [-m MINUTES]`** (`src/dsq/analyze.{c,h}`): runs a store file through the features
+  and the ephemeris and prints one line per interval on the wall clock (default 10 min): sun, moon and its
+  lit fraction, `sky` + spread, `dT` + spread, dew margin, pressure trend, stale sensors, data completeness.
+  **No verdict column:** the classifier isn't written yet, and the header line says so.
+- **Labels:** a `WARNING: SYNTHETIC input` line first, `SYNTHETIC` at the end of every affected line, and the
+  count in the summary. A record with `CLOCK_UNSYNC` makes that interval's sun and moon print as `?`.
+- **Rules a reviewer can check:** a line uses only records from before its time; a long gap prints one
+  `-- no records for N min --` line; the end line is skipped if the last line already shows that moment.
+- **On the scenes (SYNTHETIC, invented numbers):** `overcast-dark` reads darker than `clear-dark` (sky 8.32
+  vs 7.77) while `dT` is 3.0 vs 22.0, which is the core fusion case; `moonrise` brightens from 7.77 to 5.98 as
+  the real moon climbs to 10°; `ir-missing` shows `stale cloud` at 03:00 local and recovers by 03:10.
+- **Verified on macOS only:** `make test` 980 checks, 0 failed; `make asan` clean; `make all` clean.
+  Deliberate breakages: 3 showed test gaps (a line using its own boundary record, refusals tested only on
+  a missing file, one invalid mutant), now closed; the rest were caught first time. Not yet built on Linux.
+- **`dsq.c`:** one dispatch branch added for `analyze` (the file is otherwise Liam's).
+
+---
+
 ## 2026-11-14 — N3, first half: synthetic scenes + `mkscene` (Nick)
 
 - **`tests/scenes.{c,h}` + `build/mkscene`:** 5 made-up 2-hour nights as real store files: `clear-dark`,
