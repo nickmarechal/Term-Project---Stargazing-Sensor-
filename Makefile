@@ -93,8 +93,8 @@ LINUX_BIN += build/fusiond
 endif
 endif
 
-## all: build the test binary, dsq and mkscene (and stored + its integration test on Linux)
-all: $(TESTBIN) build/dsq build/mkscene $(LINUX_BIN)
+## all: build the test binary, dsq, mkscene and dskyd (and stored + its integration test on Linux)
+all: $(TESTBIN) build/dsq build/mkscene build/dskyd $(LINUX_BIN)
 
 $(TESTBIN): $(SRC) $(TSRC) $(HDR)
 	@mkdir -p build
@@ -116,6 +116,27 @@ build/fusiond: src/fusiond/fusiond.c $(FUSIOND_SRC) $(ANALYSIS_SRC) $(STORE_CLIE
 	@mkdir -p build
 	$(CC) $(CFLAGS) src/fusiond/fusiond.c $(FUSIOND_SRC) $(ANALYSIS_SRC) $(STORE_CLIENT_SRC) $(STORE_SRC) \
 	    $(COMMON_SRC) -o $@ -lm
+
+# The supervisor. Portable apart from two #ifdef __linux__ parts (PDEATHSIG, /proc).
+build/dskyd: src/super/dskyd.c $(SUPER_SRC) $(STORE_CLIENT_SRC) $(COMMON_SRC) $(SUPER_HDR) $(STORE_CLIENT_HDR) \
+             $(COMMON_HDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) src/super/dskyd.c $(SUPER_SRC) $(STORE_CLIENT_SRC) $(COMMON_SRC) -o $@
+
+# Test tools for dskyd: one fake child under five names, and the harness.
+FAKE_NAMES := stored skyd cloudd envd fusiond
+build/fake/stored: tests/fake_child.c
+	@mkdir -p build/fake
+	$(CC) $(CFLAGS) tests/fake_child.c -o build/fake/stored
+	@for n in $(filter-out stored,$(FAKE_NAMES)); do cp build/fake/stored build/fake/$$n; done
+
+build/supertest: tests/supertest.c tests/check.h
+	@mkdir -p build
+	$(CC) $(CFLAGS) tests/supertest.c -o $@
+
+## supertest: the real dskyd with fake children: restarts, absent, backoff, orderly stop (~20 s)
+supertest: build/dskyd build/fake/stored build/supertest
+	./build/supertest ./build/dskyd ./build/fake
 
 build/stored: $(STORED_SRC) $(COMMON_SRC) $(STORE_SRC) $(COMMON_HDR) $(STORE_HDR)
 	@mkdir -p build
@@ -183,4 +204,4 @@ clean:
 help:
 	@grep -E '^## ' $(MAKEFILE_LIST) | sed 's/^## /  /'
 
-.PHONY: all test itest asan memcheck soakcheck deploy clean help
+.PHONY: all test itest supertest asan memcheck soakcheck deploy clean help

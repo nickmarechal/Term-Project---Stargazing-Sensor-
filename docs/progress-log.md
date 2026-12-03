@@ -9,6 +9,29 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-03 — `dskyd` part 2: the supervisor program (Nick)
+
+- **`src/super/dskyd.c`** (`build/dskyd`, in `make all` everywhere): `stored` first and its socket up, then
+  `skyd`, `cloudd`, `envd`, `fusiond`; `SIGCHLD` only pokes a self-pipe, the loop reaps with
+  `waitpid(-1, WNOHANG)` and applies `policy.c`; a heartbeat at 30 s then hourly (log line per child + one
+  for `dskyd`, plus HEARTBEAT records); SIGTERM stops the producers, then `stored` last, then exits 0. The
+  child resets `SIGPIPE` before `exec` (an ignored signal survives `exec`); on Linux it sets
+  `PR_SET_PDEATHSIG` and leaves at once if `dskyd` already died. RSS/CPU from `/proc` (Linux; -1 elsewhere).
+  If `stored`'s socket isn't up in 5 s: `stored_slow`, start the rest anyway.
+- **`make supertest`** (new): the real `dskyd` against a fake child (`tests/fake_child.c`) under the five
+  names. **27 checks, 0 failed on macOS in 11 s:** start order and every child's arguments; heartbeats;
+  `kill -9 cloudd` → `WARN died name=cloudd … sig=9`, restarted as run 1, nothing else restarted; an absent
+  sensor → `ERROR absent`, not restarted fast, never "storm", heartbeat says DEAD; crash backoff 1 s then
+  2 s in the log; orderly stop exits 0 with `stored` last. **The kill-`dskyd` check (PDEATHSIG) only runs
+  on Linux** and is skipped on the Mac, saying so.
+- Deliberate breakages, each rebuilt and run through `supertest`: 8 tried (stored not first, never
+  restarting, stop order reversed, every exit a crash, run number stuck at 0, no heartbeat, `fusiond` given
+  sensor arguments), all caught.
+- **Not yet built or run on Linux.** Still to do for the soak: systemd unit, `tools/inject.sh`, `make
+  soakcheck`, and a real run on `darksky.local`.
+
+---
+
 ## 2026-12-03 — `dskyd` part 1: the restart policy (Nick)
 
 - **`src/super/policy.{c,h}`** (portable, Mac-tested): for one child, turns "it exited like this, at this

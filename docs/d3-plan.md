@@ -71,6 +71,12 @@ machine, and logs and stores the verdict.
    stop `stored` the same way (so it syncs last), log `INFO dskyd stop`, exit 0. This is the soak's
    "orderly state at the end".
 
+**Built: `src/super/dskyd.c` (Nick, 2026-12-03).** Differences from the steps above: if `stored`'s socket
+isn't up in 5 s, `dskyd` logs `stored_slow` and starts the rest anyway instead of exiting (the sensors
+reconnect on their own; exiting would only make systemd restart it in a loop). Heartbeats: one log line per
+child (state, pid, run, RSS, CPU, crashes), one for `dskyd` (uptime, RSS, CPU, free disk, store size), and a
+HEARTBEAT record per line. Still to do: the systemd unit and `tools/inject.sh`.
+
 **Not in this version** (say so in `DESIGN.md`): hang detection (`kill -STOP`, the liveness pipe).
 It needs a change in every sensor program and a timer per child. It's the first thing to add if
 time remains.
