@@ -9,6 +9,18 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-03 — README rewritten for a TA (Nick)
+
+- **`README.md`:** from a blank Pi to a running device (OS and packages from hardware-log §0, wiring from §1,
+  build/test, the systemd service, `dsq status/analyze/dump`, stop), how to break it on purpose with
+  `inject.sh` and what an IR unplug should look like, how it works, the two mechanisms, a table of every test
+  target, an honest limits list, the network-boundary grep, and who wrote what.
+- **Marked as not yet true on hardware:** the whole post-Oct-28 build on Linux, and the unplug chain on a real
+  wire (the errno on a real unplug is not known yet). All 11 links in it resolve; the scripts it names are
+  executable. `make test` 1290 checks, 0 failed.
+
+---
+
 ## 2026-12-03 — `make soakcheck`, and `inject.sh` acts only on `dskyd`'s children (Nick)
 
 - **`tools/soakcheck.sh`** (`make soakcheck`, `MINUTES=60` by default): a 1-hour miniature of the soak in its
