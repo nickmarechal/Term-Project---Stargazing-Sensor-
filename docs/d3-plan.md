@@ -75,7 +75,8 @@ machine, and logs and stores the verdict.
 isn't up in 5 s, `dskyd` logs `stored_slow` and starts the rest anyway instead of exiting (the sensors
 reconnect on their own; exiting would only make systemd restart it in a loop). Heartbeats: one log line per
 child (state, pid, run, RSS, CPU, crashes), one for `dskyd` (uptime, RSS, CPU, free disk, store size), and a
-HEARTBEAT record per line. Still to do: the systemd unit and `tools/inject.sh`.
+HEARTBEAT record per line. The systemd unit (`tools/dskyd.service.in` + `tools/install-service.sh`) and
+`tools/inject.sh` are built too (see "The soak").
 
 **Not in this version** (say so in `DESIGN.md`): hang detection (`kill -STOP`, the liveness pipe).
 It needs a change in every sensor program and a timer per child. It's the first thing to add if
@@ -159,6 +160,23 @@ every 10 min, so the old rule would cry wolf, while its FEATUREs come every 150 
 wall clock can't fake freshness; `--replay` judges a file as of its last record.
 
 ## The soak
+
+**How to run it** (on `darksky.local`, from the repo, after `make all`):
+
+```sh
+tools/install-service.sh                  # once; asks for sudo; installs, doesn't start
+sudo systemctl enable --now dskyd         # starts the soak; write the time down
+tools/inject.sh kill9 cloudd              # a fault: logged PROVOKED first, then done
+tools/inject.sh unplug cloudd start       # then pull the MLX90614's wire; 10 min later:
+tools/inject.sh unplug cloudd end         # then plug it back in
+tools/inject.sh note "anything worth saying in the log"
+./build/dsq status ~/dsm/data/seg-000001.dsm
+sudo systemctl stop dskyd                 # the orderly end at 48 h
+```
+
+Everything lands in `~/dsm/log/soak.log`, one file, in order. The unit uses `KillMode=mixed`, so `systemctl
+stop` sends SIGTERM to `dskyd` alone and it stops `stored` last; `Restart=on-failure` brings `dskyd` back if it
+dies.
 
 - **Where:** `darksky.local` at a window, live sensors, through `dskyd` under a systemd unit with
   `Restart=on-failure`. Start it, write down the start time.

@@ -90,9 +90,30 @@ static void set_mode(const char *name, const char *mode)
     }
 }
 
+/* Every fake child a scenario started that is still alive, SIGKILLed by the
+ * PID it logged: a broken dskyd must not leave orphans behind (on macOS there
+ * is no PR_SET_PDEATHSIG to take them down). */
+static void kill_leftovers(void)
+{
+    for (int i = 0; i < 5; i++) {
+        char file[64];
+        snprintf(file, sizeof file, "%s.log", NAMES[i]);
+        char *text = slurp(file);
+        for (const char *p = text; p && (p = strstr(p, "start pid=")) != NULL; p += 10) {
+            pid_t pid = (pid_t)atol(p + 10);
+            if (pid > 0 && kill(pid, 0) == 0) {
+                kill(pid, SIGKILL);
+                fprintf(stderr, "supertest: killed leftover %s (pid %ld)\n", NAMES[i], (long)pid);
+            }
+        }
+        free(text);
+    }
+}
+
 /* A fresh control folder for one scenario. */
 static void fresh(void)
 {
+    kill_leftovers();
     char cmd[600];
     snprintf(cmd, sizeof cmd, "rm -rf '%s' && mkdir -p '%s/data' '%s/run'", ctl, ctl, ctl);
     if (system(cmd) != 0)
@@ -273,6 +294,7 @@ int main(int argc, char **argv)
     test_absent_sensor();
     test_crash_backoff();
     test_dskyd_dies();
+    kill_leftovers();
 
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", ctl);

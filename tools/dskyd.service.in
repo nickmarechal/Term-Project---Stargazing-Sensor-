@@ -1,0 +1,29 @@
+# Dark Sky Monitor under systemd. tools/install-service.sh fills in @USER@,
+# @HOME@ and @REPO@ and installs this as /etc/systemd/system/dskyd.service.
+[Unit]
+Description=Dark Sky Monitor supervisor (dskyd)
+# Real time from the network helps the sun and moon; fusiond reports
+# CLOCK_UNSYNC and UNKNOWN until then, so this is a preference, not a need.
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/build/dskyd --bin @REPO@/build --data @HOME@/dsm/data --run @HOME@/dsm/run
+# dskyd crashed or was killed: start it again; its children leave with it
+# (PR_SET_PDEATHSIG), so the new one starts a clean tree.
+Restart=on-failure
+RestartSec=1
+# SIGTERM to dskyd only. It stops the sensors and fusiond, then stored last so
+# it syncs everything. The default (control-group) would SIGTERM every process
+# at once and lose that order. Anything left after 20 s gets SIGKILL.
+KillMode=mixed
+TimeoutStopSec=20
+# One file holds every program's log lines, in order: the raw soak evidence.
+StandardOutput=append:@HOME@/dsm/log/soak.log
+StandardError=append:@HOME@/dsm/log/soak.log
+
+[Install]
+WantedBy=multi-user.target

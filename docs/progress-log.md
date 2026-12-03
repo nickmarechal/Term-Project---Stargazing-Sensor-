@@ -9,6 +9,30 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-03 — soak tooling: systemd unit, `install-service.sh`, `inject.sh` (Nick)
+
+- **`tools/dskyd.service.in`** + **`tools/install-service.sh`**: the unit is a template (user, home and repo
+  filled in at install, so nothing personal is committed); the script installs it with `sudo` and reloads,
+  but **doesn't start it** (starting it starts the soak). `KillMode=mixed` so `systemctl stop` SIGTERMs only
+  `dskyd`, which stops `stored` last (the default would SIGTERM everything at once); `Restart=on-failure`;
+  stdout/stderr appended to `~/dsm/log/soak.log`. How to run the soak: `d3-plan.md`, "The soak".
+- **`tools/inject.sh`**: `kill9 <program>`, `unplug <sensor> start|end`, `note "<text>"`. Writes a
+  `PROVOKED` line in `log.c`'s format into the soak log **before** acting. Finds the target with
+  `pgrep -x` (the exact process name, never a command line) and refuses unless exactly one matches.
+- **Checked on macOS with the real `dskyd` and the fake children:** the log reads `PROVOKED fault=kill9
+  target=cloudd`, then `WARN died name=cloudd … sig=9 … restart_in_s=1`, then `started name=cloudd … run=1`;
+  refusals for an unknown program, a sensor-less `unplug`, and 2 matching processes.
+- **A mistake on the way, owned:** an earlier deliberate-breakage run had left a fake `cloudd` orphaned on the
+  Mac (no PDEATHSIG there). The first `inject.sh` run correctly refused (2 matches), but a later step then
+  `kill -9`'d that stray without checking what it was first. It could only have been a fake (the real
+  `cloudd` doesn't build on macOS), and no other leftovers were found. Fixes: `supertest` now SIGKILLs any
+  fake child still alive after each scenario, by the PID it logged.
+- **`dskyd`: the final heartbeat now goes out before `stored` stops,** so its numbers are stored (and the soak
+  log doesn't end on a `store_connect_fail` warning).
+- **Not yet run on the Pi or under systemd.** `supertest` still 27 checks, 0 failed on macOS.
+
+---
+
 ## 2026-12-03 — `dskyd` part 2: the supervisor program (Nick)
 
 - **`src/super/dskyd.c`** (`build/dskyd`, in `make all` everywhere): `stored` first and its socket up, then

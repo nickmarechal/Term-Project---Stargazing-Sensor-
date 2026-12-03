@@ -453,8 +453,8 @@ int main(int argc, char **argv)
     /* Orderly stop: the producers first, stored last so it syncs everything. */
     log_msg(LVL_INFO, "stopping", NULL);
     stop_group(C_SKYD, C_FUSIOND);
+    heartbeat(sc, &hb_seq, started);      /* the final numbers, while stored can still keep them */
     stop_group(C_STORED, C_STORED);
-    heartbeat(sc, &hb_seq, started);      /* the final numbers, in the log */
     store_client_free(sc);
     log_msg(LVL_INFO, "stop", "uptime_s=%llu", (unsigned long long)((mono() - started) / NS_PER_S));
     return 0;
