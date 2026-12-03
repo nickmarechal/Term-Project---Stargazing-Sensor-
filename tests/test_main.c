@@ -19,6 +19,7 @@ int main(void)
     test_features();
     test_scenes();
     test_analyze();
+    test_statemachine();
 
     printf("%d checks, %d failed\n", check_count, check_failures);
     return check_failures == 0 ? 0 : 1;

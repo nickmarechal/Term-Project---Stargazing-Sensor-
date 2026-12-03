@@ -13,5 +13,6 @@ void test_ephemeris(void);
 void test_features(void);
 void test_scenes(void);
 void test_analyze(void);
+void test_statemachine(void);
 
 #endif

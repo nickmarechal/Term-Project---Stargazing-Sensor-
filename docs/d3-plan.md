@@ -119,11 +119,14 @@ is a limitation, not something to fake.
 
 ### The state machine (in `fusiond`)
 
-- `classify()` runs every 30 s; the state changes only when needed:
-  - **toward better** (UNKNOWN/POOR → MARGINAL → GOOD): only after the same better verdict 5 times in
-    a row (2.5 min) **and** at least 10 min in the current state;
-  - **toward worse:** at once. A false GOOD sends someone outside for nothing; a late GOOD costs
-    little. That asymmetry is the argument.
+**Built: `src/analysis/statemachine.{c,h}` (Nick, 2026-12-03).** `classify()` runs every 30 s:
+  - **toward better** (to MARGINAL or GOOD): only after 5 better verdicts in a row (2.5 min), and only
+    as far as the **worst** of them (GOOD GOOD MARGINAL GOOD GOOD gives MARGINAL);
+  - leaving **POOR or MARGINAL** for better also needs **10 min** in the current state. Leaving UNKNOWN
+    doesn't: UNKNOWN means a sensor is missing, not an opinion about the sky, and a replugged sensor
+    at the demo should recover in minutes, not ten;
+  - **toward worse, and anything to POOR or UNKNOWN:** at once. A false GOOD sends someone outside for
+    nothing; a late GOOD costs little. That asymmetry is the argument.
   - DAYLIGHT/TWILIGHT follow the sun at once; they are not opinions.
 - Every change: `INFO fusiond state from=GOOD to=UNKNOWN rules=0x4 confidence=0.41` and a STATE
   record. Also a STATE record every 10 min without a change.

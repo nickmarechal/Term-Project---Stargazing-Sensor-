@@ -9,6 +9,23 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-03 — D3 plan; `fusiond` part 1: the state machine (Nick)
+
+- **[`d3-plan.md`](d3-plan.md)** (`20f49d6`): what M4–M6 still need and the logic of each part. Due
+  2026-12-09; the soak has to start by Sun Dec 6. Three decisions there still need Liam.
+- **`src/analysis/statemachine.{c,h}`:** turns `classify()`'s verdicts into the reported state. Worse
+  is immediate; better needs 5 in a row and goes only as far as the worst of them; leaving POOR or
+  MARGINAL also needs 10 minutes; leaving UNKNOWN doesn't (a replugged sensor recovers in ~2.5 min);
+  DAYLIGHT/TWILIGHT at once; a lower clock means a reboot and a fresh start. Pure: no clock, no I/O,
+  and it doesn't call `classify()`, so it doesn't wait on it.
+- **Verified on macOS only:** `make test` 1030 checks, 0 failed; `make asan` clean. Deliberate
+  breakages: 10 of 11 caught; the survivor (ranking UNKNOWN below POOR) changes nothing, because only
+  GOOD and MARGINAL are ever "better", and the comment that claimed otherwise was corrected.
+- **Next for `fusiond`:** reading only new records from the store file, then the program itself
+  (Linux: it sends STATE/FEATURE records to `stored`). It needs `classify()` to link.
+
+---
+
 ## 2026-11-16 — N3, second half: `dsq analyze` (Nick)
 
 - **`dsq analyze <file> [-m MINUTES]`** (`src/dsq/analyze.{c,h}`): runs a store file through the features

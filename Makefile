@@ -43,13 +43,14 @@ SENSOR_LINUX_HDR := src/sensors/i2c.h src/sensors/chips.h src/sensors/daemon.h
 SENSOR_BIN       := build/skyd build/cloudd build/envd build/sensorcheck
 
 # --- analysis (src/analysis; portable). Interfaces are in docs/m4-plan.md. ---
-ANALYSIS_SRC  := src/analysis/ephemeris.c src/analysis/features.c
+ANALYSIS_SRC  := src/analysis/ephemeris.c src/analysis/features.c src/analysis/statemachine.c
 # dsq's query commands (Nick); dump.c stays in DSQ_LIB on the storage side.
 ANALYSIS_DSQ  := src/dsq/analyze.c
 ANALYSIS_TSRC := tests/test_verdict.c tests/test_ephemeris.c tests/test_features.c \
-                 tests/test_scenes.c tests/scenes.c tests/test_analyze.c
+                 tests/test_scenes.c tests/scenes.c tests/test_analyze.c tests/test_statemachine.c
 ANALYSIS_HDR  := src/analysis/ephemeris.h src/analysis/features.h src/analysis/verdict.h \
-                 tests/data/ephemeris_reference.inc tests/scenes.h src/dsq/analyze.h
+                 tests/data/ephemeris_reference.inc tests/scenes.h src/dsq/analyze.h \
+                 src/analysis/statemachine.h
 
 SRC  := $(COMMON_SRC) $(STORE_SRC) $(DSQ_LIB) $(SENSOR_SRC) $(ANALYSIS_SRC) $(ANALYSIS_DSQ)
 TSRC := tests/test_main.c $(COMMON_TSRC) $(STORE_TSRC) $(SENSOR_TSRC) $(ANALYSIS_TSRC)
