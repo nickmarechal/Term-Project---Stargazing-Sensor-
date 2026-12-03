@@ -59,9 +59,17 @@ FUSIOND_SRC  := src/fusiond/tail.c src/fusiond/hub.c
 FUSIOND_TSRC := tests/test_tail.c tests/test_hub.c
 FUSIOND_HDR  := src/fusiond/tail.h src/fusiond/hub.h
 
-SRC  := $(COMMON_SRC) $(STORE_SRC) $(DSQ_LIB) $(SENSOR_SRC) $(ANALYSIS_SRC) $(ANALYSIS_DSQ) $(FUSIOND_SRC)
-TSRC := tests/test_main.c $(COMMON_TSRC) $(STORE_TSRC) $(SENSOR_TSRC) $(ANALYSIS_TSRC) $(FUSIOND_TSRC)
-HDR  := tests/check.h tests/suites.h $(COMMON_HDR) $(STORE_HDR) $(SENSOR_HDR) $(ANALYSIS_HDR) $(FUSIOND_HDR)
+# --- supervisor (src/super; dskyd, mechanism E; docs/d3-plan.md). Portable parts only. ---
+SUPER_SRC  := src/super/policy.c
+SUPER_TSRC := tests/test_policy.c
+SUPER_HDR  := src/super/policy.h
+
+SRC  := $(COMMON_SRC) $(STORE_SRC) $(DSQ_LIB) $(SENSOR_SRC) $(ANALYSIS_SRC) $(ANALYSIS_DSQ) $(FUSIOND_SRC) \
+        $(SUPER_SRC)
+TSRC := tests/test_main.c $(COMMON_TSRC) $(STORE_TSRC) $(SENSOR_TSRC) $(ANALYSIS_TSRC) $(FUSIOND_TSRC) \
+        $(SUPER_TSRC)
+HDR  := tests/check.h tests/suites.h $(COMMON_HDR) $(STORE_HDR) $(SENSOR_HDR) $(ANALYSIS_HDR) $(FUSIOND_HDR) \
+        $(SUPER_HDR)
 
 TESTBIN := build/test_all
 

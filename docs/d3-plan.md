@@ -169,7 +169,7 @@ wall clock can't fake freshness; `--replay` judges a file as of its last record.
 
 | Part | Size | Proposed |
 |---|---|---|
-| `dskyd` + systemd unit + `inject.sh` | biggest | **Liam** (mechanism E is his to defend) |
+| `dskyd` + systemd unit + `inject.sh` | biggest | **Nick started it 2026-12-03 at his call** (restart policy built); was Liam's (mechanism E). Both should settle who defends E |
 | `classify()` + its tests | medium, Mac-testable | **Nick** (built 2026-12-03) |
 | `fusiond` (reads the store, state machine, writes STATE/FEATURE) | medium | **Nick** (built 2026-12-03; not yet on Linux) |
 | `store_scan_from` (read only the new records) | small | Liam |

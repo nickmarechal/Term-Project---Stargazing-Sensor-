@@ -24,6 +24,7 @@ int main(void)
     test_hub();
     test_classify();
     test_status();
+    test_policy();
 
     printf("%d checks, %d failed\n", check_count, check_failures);
     return check_failures == 0 ? 0 : 1;

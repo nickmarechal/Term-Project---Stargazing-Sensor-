@@ -9,6 +9,22 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-03 — `dskyd` part 1: the restart policy (Nick)
+
+- **`src/super/policy.{c,h}`** (portable, Mac-tested): for one child, turns "it exited like this, at this
+  time" into what `dskyd` does next. Exit 3 from a sensor program = absent: DEAD, retry every 60 s. A
+  signal, 1, 2, or an unasked 0 = crash: restart after 1, 2, 4 … 60 s, reset to 1 s by a run of 60 s or
+  more. 5 crashes within 300 s = storm: DEAD, retry every 60 s. Anything during shutdown = STOPPED, never
+  restarted. **Absent exits don't count toward a storm**, so an unplugged sensor's log says "absent", not
+  "storm". Wait statuses in the tests come from real forked children.
+- **`dskyd` is mechanism E, Liam's on paper.** Nick started it at his call; `d3-plan.md` notes that the
+  two of them still need to settle who defends E.
+- **Verified on macOS only:** `make test` 1290 checks, 0 failed; `make asan` clean. Deliberate breakages:
+  14 tried, all caught after two gaps were closed (a DEAD child's retry was scheduled but never checked as
+  due; nothing tested a storm exactly 300 s wide).
+
+---
+
 ## 2026-12-03 — `dsq status`: honest reporting through our own interface (Nick)
 
 - **`dsq status <file> [--replay]`** (`src/dsq/status.{c,h}`): the current state, since when, confidence,
