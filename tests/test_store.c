@@ -674,6 +674,83 @@ static void test_scan_refusals(void)
           "scan with no visitor: kept %" PRIu64 ", tail %" PRIu64, got.kept, got.cut_bytes);
 }
 
+/* Change one byte at offset in the test file. */
+static void flip_byte(long offset)
+{
+    FILE *f = fopen(path, "r+b");
+    CHECK(f != NULL, "could not open %s", path);
+    if (f == NULL)
+        return;
+    int c = (fseek(f, offset, SEEK_SET) == 0) ? fgetc(f) : EOF;
+    CHECK(c != EOF, "could not read offset %ld", offset);
+    if (c != EOF) {
+        fseek(f, offset, SEEK_SET);
+        fputc(c ^ 0xFF, f);
+    }
+    fclose(f);
+}
+
+static void test_scan_from(void)
+{
+    struct visits v;
+    struct store_recovery got;
+    make_store(10);
+
+    /* From 0 is exactly store_scan. */
+    memset(&v, 0, sizeof v);
+    CHECK(store_scan_from(path, 0, visit, &v, &got) == STORE_OK && v.n == 10 && got.kept == 10,
+          "from 0: visited %u kept %" PRIu64, v.n, got.kept);
+
+    /* From 7: records 7, 8, 9, in order; kept still counts from the start. */
+    memset(&v, 0, sizeof v);
+    CHECK(store_scan_from(path, 7, visit, &v, &got) == STORE_OK, "from 7 failed");
+    CHECK(v.n == 3 && v.seq[0] == 7 && v.seq[1] == 8 && v.seq[2] == 9, "from 7: visited %u, first seq %u",
+          v.n, v.seq[0]);
+    CHECK(got.kept == 10 && got.cut_bytes == 0, "from 7: kept %" PRIu64 " tail %" PRIu64, got.kept,
+          got.cut_bytes);
+
+    /* Exactly at the end: nothing new. */
+    memset(&v, 0, sizeof v);
+    CHECK(store_scan_from(path, 10, visit, &v, &got) == STORE_OK && v.n == 0 && got.kept == 10,
+          "at the end: visited %u kept %" PRIu64, v.n, got.kept);
+
+    /* Past the end: the file got shorter. Nothing visited; kept says how many there are. */
+    memset(&v, 0, sizeof v);
+    CHECK(store_scan_from(path, 15, visit, &v, &got) == STORE_OK && v.n == 0 && got.kept == 10,
+          "past the end: visited %u kept %" PRIu64, v.n, got.kept);
+
+    /* A torn tail stops it, as it stops a full scan; the file is not touched. */
+    unsigned char junk[20];
+    memset(junk, 0xAB, sizeof junk);
+    append_raw(junk, sizeof junk);
+    long before = file_size();
+    memset(&v, 0, sizeof v);
+    CHECK(store_scan_from(path, 8, visit, &v, &got) == STORE_OK && v.n == 2 && got.kept == 10
+              && got.cut_bytes == 20,
+          "torn tail: visited %u kept %" PRIu64 " tail %" PRIu64, v.n, got.kept, got.cut_bytes);
+    CHECK(file_size() == before, "a scan must never change the file");
+
+    /* Records before skip really are not read again: damage there doesn't stop
+     * a scan that starts after it. (A full scan stops at it, as recovery would.) */
+    make_store(10);
+    flip_byte(HDR + 3 * REC + 30);
+    memset(&v, 0, sizeof v);
+    CHECK(store_scan_from(path, 5, visit, &v, &got) == STORE_OK && v.n == 5 && v.seq[0] == 5,
+          "from 5 past damage at 3: visited %u", v.n);
+    memset(&v, 0, sizeof v);
+    CHECK(store_scan(path, visit, &v, &got) == STORE_OK && v.n == 3, "full scan stops at 3: visited %u", v.n);
+
+    /* The same refusals as store_scan. */
+    unlink(path);
+    CHECK(store_scan_from(path, 0, NULL, NULL, &got) == STORE_ERR_IO, "missing file must be IO");
+    CHECK(file_size() == -1, "scan_from created the file");
+    unsigned char foreign[64];
+    memset(foreign, 'x', sizeof foreign);
+    write_raw(foreign, sizeof foreign);
+    CHECK(store_scan_from(path, 0, NULL, NULL, &got) == STORE_ERR_FORMAT, "foreign file must be FORMAT");
+    unlink(path);
+}
+
 void test_store(void)
 {
     /* Not mkdtemp(): macOS hides it under -D_POSIX_C_SOURCE. The process
@@ -706,6 +783,7 @@ void test_store(void)
     test_scan_matches_recovery();
     test_scan_stops_at_bad_record();
     test_scan_refusals();
+    test_scan_from();
 
     unlink(path);
     rmdir(dir);

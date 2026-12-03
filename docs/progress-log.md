@@ -9,6 +9,27 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-03 — `fusiond` part 2: reading only new records (Nick)
+
+- **`store_scan_from(path, skip, ...)`** (`src/store/store.{c,h}`): `store_scan` starting at record
+  `skip`, so `fusiond`'s 30-second reads cost only the new records instead of re-checking a whole 48-hour
+  file (~237,000 records, with the deliberately slow bit-at-a-time CRC). `store_scan` is now
+  `store_scan_from(path, 0, ...)`; the walk recovery and scans share got a start position. **This
+  touches Liam's `store_scan` side: Liam to review.** If the file holds fewer than `skip` records,
+  nothing is visited and `kept` says how many there are.
+- **`src/fusiond/tail.{c,h}`:** remembers how far it read; hands over only new records; if the file got
+  shorter it hands over nothing and returns `TAIL_RESTARTED`, so `fusiond` resets its windows before
+  rereading; on an error (file missing while `stored` starts) it keeps its place.
+- **Verified on macOS only:** `make test` 1064 checks, 0 failed; `make asan` clean. **`stored` and
+  `itest` use `store.c` and only run on Linux: not rerun yet.** Deliberate breakages: 8 tried, all caught
+  after one weak test was fixed (an error case tested only at position 0). The key one: scanning from the
+  top and only skipping callbacks gives the same answers but defeats the point; a test with damage before
+  `skip` catches it.
+- **Limit:** a file replaced by one with *more* records than were read is not noticed. Nothing replaces the
+  file today (no rotation); when rotation comes, compare the header's creation time.
+
+---
+
 ## 2026-12-03 — D3 plan; `fusiond` part 1: the state machine (Nick)
 
 - **[`d3-plan.md`](d3-plan.md)** (`20f49d6`): what M4–M6 still need and the logic of each part. Due

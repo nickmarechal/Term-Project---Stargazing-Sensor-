@@ -92,4 +92,13 @@ typedef void (*store_visit_fn)(const struct dsm_record *r, void *ctx);
 enum store_status store_scan(const char *path, store_visit_fn fn, void *ctx,
                              struct store_recovery *out);
 
+/* store_scan(), but starting at record number skip (0 = the first): records
+ * before it are not read again, so a reader that keeps coming back (fusiond,
+ * every 30 s) costs only the new records, not the whole file. out->kept still
+ * counts from the start of the file: skip plus the records visited. If the
+ * file now holds fewer than skip records, nothing is visited and out->kept is
+ * how many it does hold, which is how the caller learns the file got shorter. */
+enum store_status store_scan_from(const char *path, uint64_t skip, store_visit_fn fn, void *ctx,
+                                  struct store_recovery *out);
+
 #endif

@@ -84,14 +84,28 @@ static enum store_status check_header(int fd, off_t size)
 /* Find where the good records end: every record up to the first one that
  * is short or fails its CRC. Calls fn (if not NULL) on each good one, in
  * order. Only reads; recover() and store_scan() both use it, so a scan
- * always agrees with what recovery would do. */
-static enum store_status walk_records(int fd, off_t size, store_visit_fn fn, void *ctx,
+ * always agrees with what recovery would do.
+ *
+ * skip > 0 starts at that record instead of the first, trusting the ones
+ * before it (a reader that already checked them, store_scan_from). If the file
+ * has fewer than skip whole records, nothing is visited and kept says how many
+ * whole slots there are: the file got shorter. The header must be checked. */
+static enum store_status walk_records(int fd, off_t size, uint64_t skip, store_visit_fn fn, void *ctx,
                                       struct store_recovery *out, off_t *end_out)
 {
     const off_t rec_size = (off_t)sizeof(struct dsm_record);
-    off_t end = (off_t)sizeof(struct dsm_store_header);   /* end of the good part */
-    uint64_t kept = 0;
+    const off_t hdr_size = (off_t)sizeof(struct dsm_store_header);
+    uint64_t slots = (uint64_t)((size - hdr_size) / rec_size);   /* whole slots, good or not */
     struct dsm_record r;
+
+    if (skip > slots) {
+        out->kept = slots;
+        out->cut_bytes = (uint64_t)(size - hdr_size - (off_t)slots * rec_size);
+        *end_out = hdr_size + (off_t)slots * rec_size;
+        return STORE_OK;
+    }
+    off_t end = hdr_size + (off_t)skip * rec_size;   /* end of the good part */
+    uint64_t kept = skip;
 
     while (size - end >= rec_size) {
         ssize_t n = pread(fd, &r, sizeof r, end);
@@ -118,7 +132,7 @@ static enum store_status walk_records(int fd, off_t size, store_visit_fn fn, voi
 static enum store_status recover(int fd, off_t size, struct store_recovery *out)
 {
     off_t end;
-    enum store_status st = walk_records(fd, size, NULL, NULL, out, &end);
+    enum store_status st = walk_records(fd, size, 0, NULL, NULL, out, &end);
     if (st != STORE_OK)
         return st;
     if (end == size)
@@ -290,6 +304,12 @@ struct store_counters store_get_counters(const struct dsm_store *s)
 enum store_status store_scan(const char *path, store_visit_fn fn, void *ctx,
                              struct store_recovery *out)
 {
+    return store_scan_from(path, 0, fn, ctx, out);
+}
+
+enum store_status store_scan_from(const char *path, uint64_t skip, store_visit_fn fn, void *ctx,
+                                  struct store_recovery *out)
+{
     enum store_status st;
     struct stat sb;
     off_t end;
@@ -309,7 +329,7 @@ enum store_status store_scan(const char *path, store_visit_fn fn, void *ctx,
     }
     st = check_header(fd, sb.st_size);
     if (st == STORE_OK)
-        st = walk_records(fd, sb.st_size, fn, ctx, out, &end);
+        st = walk_records(fd, sb.st_size, skip, fn, ctx, out, &end);
 
 done:
     saved_errno = errno;

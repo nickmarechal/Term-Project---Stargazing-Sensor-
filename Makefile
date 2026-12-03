@@ -52,9 +52,14 @@ ANALYSIS_HDR  := src/analysis/ephemeris.h src/analysis/features.h src/analysis/v
                  tests/data/ephemeris_reference.inc tests/scenes.h src/dsq/analyze.h \
                  src/analysis/statemachine.h
 
-SRC  := $(COMMON_SRC) $(STORE_SRC) $(DSQ_LIB) $(SENSOR_SRC) $(ANALYSIS_SRC) $(ANALYSIS_DSQ)
-TSRC := tests/test_main.c $(COMMON_TSRC) $(STORE_TSRC) $(SENSOR_TSRC) $(ANALYSIS_TSRC)
-HDR  := tests/check.h tests/suites.h $(COMMON_HDR) $(STORE_HDR) $(SENSOR_HDR) $(ANALYSIS_HDR)
+# --- fusiond (src/fusiond; Nick; docs/d3-plan.md). Portable parts only. ---
+FUSIOND_SRC  := src/fusiond/tail.c
+FUSIOND_TSRC := tests/test_tail.c
+FUSIOND_HDR  := src/fusiond/tail.h
+
+SRC  := $(COMMON_SRC) $(STORE_SRC) $(DSQ_LIB) $(SENSOR_SRC) $(ANALYSIS_SRC) $(ANALYSIS_DSQ) $(FUSIOND_SRC)
+TSRC := tests/test_main.c $(COMMON_TSRC) $(STORE_TSRC) $(SENSOR_TSRC) $(ANALYSIS_TSRC) $(FUSIOND_TSRC)
+HDR  := tests/check.h tests/suites.h $(COMMON_HDR) $(STORE_HDR) $(SENSOR_HDR) $(ANALYSIS_HDR) $(FUSIOND_HDR)
 
 TESTBIN := build/test_all
 
