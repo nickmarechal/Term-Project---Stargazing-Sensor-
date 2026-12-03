@@ -9,6 +9,26 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-03 — `make soakcheck`, and `inject.sh` acts only on `dskyd`'s children (Nick)
+
+- **`tools/soakcheck.sh`** (`make soakcheck`, `MINUTES=60` by default): a 1-hour miniature of the soak in its
+  own folders (`~/dsm/soakcheck`). Schedule: `kill -9` of `cloudd` (5 min), `stored` (10), `fusiond` (15);
+  `cloudd` paused with SIGSTOP from 20 to 23 min (a hang: `dskyd` has no hang detection, so the detection is
+  `fusiond`'s, the IR going stale → UNKNOWN). Checks each death is logged and restarted as run 1, the sensors
+  reconnect, the state degrades and recovers, `dsq status` shows cloud STALE, heartbeats every 5 min, exactly
+  3 deaths, no storm, no absent sensor, exit 0 and `stop`; prints RSS at first/last heartbeat and seq gaps.
+  Refuses if a `dskyd` is already running. `--fake --fast` runs it with the fake children (1 min = 2 s) to test
+  the script itself, labeled as such in its output and in the log.
+- **`inject.sh` now acts only on `dskyd` or a child of `dskyd`** (`pgrep -P <dskyd> -x <name>`). New: `pause
+  <program> start|end` (SIGSTOP/SIGCONT).
+- **On macOS, `--fake --fast --minutes 30`: PASS** (7 heartbeats, 3 deaths, faults on schedule, exit 0), and
+  Apple's `cloudd` (iCloud) untouched while ours was killed. **The first try failed** (3 heartbeats, faults in a
+  burst at the end): `pmset -g log` shows the laptop in clamshell sleep from 12:03:59, waking only at 12:04:13
+  and 12:05:38, exactly when the log has lines. Rerun under `caffeinate -i`: PASS. The Pi doesn't sleep.
+- **Not yet run in real mode** (live sensors, `fusiond`'s state lines, `dsq status`, RSS, seq gaps): Pi only.
+
+---
+
 ## 2026-12-03 — soak tooling: systemd unit, `install-service.sh`, `inject.sh` (Nick)
 
 - **`tools/dskyd.service.in`** + **`tools/install-service.sh`**: the unit is a template (user, home and repo
@@ -22,11 +42,14 @@ verified, and what it leaves open.
 - **Checked on macOS with the real `dskyd` and the fake children:** the log reads `PROVOKED fault=kill9
   target=cloudd`, then `WARN died name=cloudd … sig=9 … restart_in_s=1`, then `started name=cloudd … run=1`;
   refusals for an unknown program, a sensor-less `unplug`, and 2 matching processes.
-- **A mistake on the way, owned:** an earlier deliberate-breakage run had left a fake `cloudd` orphaned on the
-  Mac (no PDEATHSIG there). The first `inject.sh` run correctly refused (2 matches), but a later step then
-  `kill -9`'d that stray without checking what it was first. It could only have been a fake (the real
-  `cloudd` doesn't build on macOS), and no other leftovers were found. Fixes: `supertest` now SIGKILLs any
-  fake child still alive after each scenario, by the PID it logged.
+- **A mistake on the way, owned (corrected 2026-12-03; the first version of this entry was wrong):** the
+  first `inject.sh` run correctly refused because two processes were named `cloudd`. A later step then
+  `kill -9`'d the other one without checking what it was, and this entry first claimed it "could only have
+  been a fake". **It was almost certainly macOS's own iCloud daemon**,
+  `/System/Library/PrivateFrameworks/CloudKitDaemon.framework/Support/cloudd`, which has the same name;
+  launchd restarted it within a minute. The real bug: `inject.sh` targeted by name alone. **Fixed:** it now
+  acts only on `dskyd` itself or a child of `dskyd` (`pgrep -P <dskyd> -x <name>`), and refuses otherwise.
+  Also added: `supertest` SIGKILLs any fake child still alive after each scenario, by the PID it logged.
 - **`dskyd`: the final heartbeat now goes out before `stored` stops,** so its numbers are stored (and the soak
   log doesn't end on a `store_connect_fail` warning).
 - **Not yet run on the Pi or under systemd.** `supertest` still 27 checks, 0 failed on macOS.

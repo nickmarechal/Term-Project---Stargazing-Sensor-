@@ -169,10 +169,16 @@ sudo systemctl enable --now dskyd         # starts the soak; write the time down
 tools/inject.sh kill9 cloudd              # a fault: logged PROVOKED first, then done
 tools/inject.sh unplug cloudd start       # then pull the MLX90614's wire; 10 min later:
 tools/inject.sh unplug cloudd end         # then plug it back in
+tools/inject.sh pause cloudd start         # a hang (SIGSTOP); ... pause cloudd end (SIGCONT)
 tools/inject.sh note "anything worth saying in the log"
 ./build/dsq status ~/dsm/data/seg-000001.dsm
 sudo systemctl stop dskyd                 # the orderly end at 48 h
 ```
+
+**First, `make soakcheck` on the Pi** (1 hour, its own folders under `~/dsm/soakcheck`, never the real soak's):
+it runs the system under `dskyd`, injects `kill -9` of `cloudd`, `stored` and `fusiond` and a 3-minute
+`cloudd` pause, and reads the log for detect → degrade → recover, heartbeats, no storm, and an orderly stop.
+PASS or FAIL with reasons. `MINUTES=30` for a shorter one.
 
 Everything lands in `~/dsm/log/soak.log`, one file, in order. The unit uses `KillMode=mixed`, so `systemctl
 stop` sends SIGTERM to `dskyd` alone and it stops `stored` last; `Restart=on-failure` brings `dskyd` back if it

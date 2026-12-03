@@ -182,11 +182,10 @@ memcheck: all
 	    fi; \
 	  fi
 
-## soakcheck: 1-hour miniature of the graded 48h soak
-soakcheck:
-	@echo "make soakcheck: not implemented yet - needs the supervisor and heartbeat logging."
-	@echo "Per spec 3.4 this must exercise: startup, hourly heartbeat (liveness/RSS/event counts),"
-	@echo "an injected fault with detect-degrade-recover, and an orderly shutdown."
+## soakcheck: 1-hour miniature of the 48h soak on the Pi (MINUTES=n to change; tools/soakcheck.sh)
+MINUTES ?= 60
+soakcheck: all
+	tools/soakcheck.sh --minutes $(MINUTES)
 
 ## deploy: rsync the tree to the Pi. usage: make deploy PI=pi@hostname
 deploy:
