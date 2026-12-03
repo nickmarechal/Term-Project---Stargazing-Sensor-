@@ -21,6 +21,7 @@ int main(void)
     test_analyze();
     test_statemachine();
     test_tail();
+    test_hub();
 
     printf("%d checks, %d failed\n", check_count, check_failures);
     return check_failures == 0 ? 0 : 1;

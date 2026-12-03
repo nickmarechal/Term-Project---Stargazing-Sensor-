@@ -9,6 +9,29 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-03 — `fusiond` part 3: the hub and the program (Nick)
+
+- **`src/fusiond/hub.{c,h}`** (portable, Mac-tested): records in; every tick runs features + ephemeris +
+  `classify()` + the state machine; emits a START, FEATURE records every 150 s (values ×1000, a value
+  that isn't known is left out, never sent as 0), and STATE on a change or every 10 min. Logs
+  `INFO state from=GOOD to=UNKNOWN rules=0x4 confidence=…` on each change, with `synthetic=1` when the
+  inputs were. `SYNTHETIC` and `CLOCK_UNSYNC` carried onto every record; with an unsynced clock no
+  sun/moon features are sent and `classify()` is told. `classify()` is passed in, so the hub doesn't
+  wait on it.
+- **Tested through the scenes with a deliberately crude stand-in classifier** (cloud missing → UNKNOWN,
+  `d_t` < 10 → POOR, else GOOD), labeled as not the real one: clear → `UNKNOWN GOOD`; overcast →
+  `UNKNOWN POOR`; IR unplug → `UNKNOWN GOOD UNKNOWN GOOD` with the log line that proves it noticed.
+- **`src/fusiond/fusiond.c`** (Linux): `fusiond <store-file> <stored-socket> [run]`; 30 s absolute
+  deadlines; reads new records, resets on `TAIL_RESTARTED`, checks clock sync with `ntp_adjtime`, sends
+  to `stored`, logs only changes (`stored_down/up`, `store_unreadable/readable`, `clock_unsync/synced`).
+  **Built only once `src/analysis/classify.c` exists** (Makefile), so `make all` keeps working.
+- **Verified on macOS only:** `make test` 1106 checks, 0 failed; `make asan` clean. `fusiond.c` compiled
+  on the Mac except for the 3 Linux-only names (`clock_nanosleep`, `TIMER_ABSTIME`, `ntp_adjtime`); **not
+  yet compiled on Linux** (Pi was off). Deliberate breakages on the hub: 14 tried, all caught after one
+  weak test was fixed (the reset test ticked before the last sample, so stale data hid the difference).
+
+---
+
 ## 2026-12-03 — `fusiond` part 2: reading only new records (Nick)
 
 - **`store_scan_from(path, skip, ...)`** (`src/store/store.{c,h}`): `store_scan` starting at record

@@ -15,5 +15,6 @@ void test_scenes(void);
 void test_analyze(void);
 void test_statemachine(void);
 void test_tail(void);
+void test_hub(void);
 
 #endif

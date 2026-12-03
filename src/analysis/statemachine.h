@@ -37,6 +37,9 @@ struct sm {
 
 void sm_init(struct sm *m);
 
+/* "GOOD", "UNKNOWN", and so on; "?" for a number that isn't a state. */
+const char *sm_state_name(enum dsm_state s);
+
 /* Feeds one verdict. True if the reported state changed; *from then says
  * what it was (from may be NULL). A time earlier than the last step means a
  * new boot, so the machine starts over from BOOT first. */

@@ -53,9 +53,9 @@ ANALYSIS_HDR  := src/analysis/ephemeris.h src/analysis/features.h src/analysis/v
                  src/analysis/statemachine.h
 
 # --- fusiond (src/fusiond; Nick; docs/d3-plan.md). Portable parts only. ---
-FUSIOND_SRC  := src/fusiond/tail.c
-FUSIOND_TSRC := tests/test_tail.c
-FUSIOND_HDR  := src/fusiond/tail.h
+FUSIOND_SRC  := src/fusiond/tail.c src/fusiond/hub.c
+FUSIOND_TSRC := tests/test_tail.c tests/test_hub.c
+FUSIOND_HDR  := src/fusiond/tail.h src/fusiond/hub.h
 
 SRC  := $(COMMON_SRC) $(STORE_SRC) $(DSQ_LIB) $(SENSOR_SRC) $(ANALYSIS_SRC) $(ANALYSIS_DSQ) $(FUSIOND_SRC)
 TSRC := tests/test_main.c $(COMMON_TSRC) $(STORE_TSRC) $(SENSOR_TSRC) $(ANALYSIS_TSRC) $(FUSIOND_TSRC)
@@ -72,6 +72,15 @@ endif
 
 ifeq ($(UNAME),Linux)
 LINUX_BIN += $(SENSOR_BIN)
+endif
+
+# fusiond needs classify() (Liam, docs/d3-plan.md). Until src/analysis/classify.c
+# exists, fusiond isn't built, so `make all` keeps working on the Pi. When it
+# lands, add it to ANALYSIS_SRC.
+ifeq ($(UNAME),Linux)
+ifneq ($(wildcard src/analysis/classify.c),)
+LINUX_BIN += build/fusiond
+endif
 endif
 
 ## all: build the test binary, dsq and mkscene (and stored + its integration test on Linux)
@@ -91,6 +100,12 @@ build/mkscene: tools/mkscene.c tests/scenes.c tests/scenes.h $(COMMON_SRC) $(STO
                $(COMMON_HDR) $(STORE_HDR) $(ANALYSIS_HDR)
 	@mkdir -p build
 	$(CC) $(CFLAGS) tools/mkscene.c tests/scenes.c $(COMMON_SRC) $(STORE_SRC) $(ANALYSIS_SRC) -o $@ -lm
+
+build/fusiond: src/fusiond/fusiond.c $(FUSIOND_SRC) $(ANALYSIS_SRC) $(STORE_CLIENT_SRC) $(STORE_SRC) \
+               $(COMMON_SRC) $(FUSIOND_HDR) $(ANALYSIS_HDR) $(STORE_CLIENT_HDR) $(STORE_HDR) $(COMMON_HDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) src/fusiond/fusiond.c $(FUSIOND_SRC) $(ANALYSIS_SRC) $(STORE_CLIENT_SRC) $(STORE_SRC) \
+	    $(COMMON_SRC) -o $@ -lm
 
 build/stored: $(STORED_SRC) $(COMMON_SRC) $(STORE_SRC) $(COMMON_HDR) $(STORE_HDR)
 	@mkdir -p build

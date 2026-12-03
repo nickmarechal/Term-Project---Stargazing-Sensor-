@@ -28,6 +28,20 @@ static bool needs_dwell(enum dsm_state s)
     return s == DSM_STATE_POOR || s == DSM_STATE_MARGINAL;
 }
 
+const char *sm_state_name(enum dsm_state s)
+{
+    switch (s) {
+    case DSM_STATE_BOOT:     return "BOOT";
+    case DSM_STATE_DAYLIGHT: return "DAYLIGHT";
+    case DSM_STATE_TWILIGHT: return "TWILIGHT";
+    case DSM_STATE_UNKNOWN:  return "UNKNOWN";
+    case DSM_STATE_POOR:     return "POOR";
+    case DSM_STATE_MARGINAL: return "MARGINAL";
+    case DSM_STATE_GOOD:     return "GOOD";
+    }
+    return "?";
+}
+
 void sm_init(struct sm *m)
 {
     memset(m, 0, sizeof *m);
