@@ -17,5 +17,6 @@ void test_statemachine(void);
 void test_tail(void);
 void test_hub(void);
 void test_classify(void);
+void test_status(void);
 
 #endif

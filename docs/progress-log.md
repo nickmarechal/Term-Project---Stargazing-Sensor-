@@ -9,6 +9,24 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-03 — `dsq status`: honest reporting through our own interface (Nick)
+
+- **`dsq status <file> [--replay]`** (`src/dsq/status.{c,h}`): the current state, since when, confidence,
+  the reasons in words ("overcast; moon up"), each sensor's last sample and newer fault ("cloud  STALE …
+  last fault: read failed (errno 121)"), the supervisor's last heartbeat, and the SYNTHETIC warning. Read
+  from the store file, so it works with `fusiond` dead. Exit 0 = hub reporting, 2 = not (state shown as
+  `UNKNOWN (hub not reporting)` plus what it last said), 1 = can't read.
+- **Hub silence = no `fusiond` record of any kind for 5 min**, not the plan's "STATE older than 2 min",
+  which would cry wolf (STATE comes on a change or every 10 min; FEATUREs every 150 s). Ages use the
+  monotonic clock, so a wrong wall clock can't fake freshness, and records from before a reboot never look
+  current. `features_period_ms()` added so staleness is judged exactly as `fusiond` judges it.
+- **Verified on macOS only:** `make test` 1203 checks, 0 failed; `make asan` clean. Shown by hand on the
+  (SYNTHETIC) IR-unplug scene: UNKNOWN, "a sensor is missing", cloud STALE with the fault, sky and env ok.
+  Deliberate breakages: 11 tried, all caught after a hand-built file pinned three rules the scenes missed
+  by luck (hub judged by STATE only, staleness 10x looser, "since" not reset on a change).
+
+---
+
 ## 2026-12-03 — the classifier, `classify()` (Nick)
 
 - **`src/analysis/classify.c`**, written by Nick at his call (it was Liam's on paper; `verdict.h`, the

@@ -59,6 +59,11 @@ struct features {
     struct sensor sensors[FEAT_SENSOR_COUNT];
 };
 
+int features_period_ms(enum feat_sensor s)
+{
+    return s >= 0 && s < FEAT_SENSOR_COUNT ? period_ms[s] : 0;
+}
+
 static void clear_ring(struct sensor *st)
 {
     for (size_t i = 0; i < RING_MINUTES; i++)

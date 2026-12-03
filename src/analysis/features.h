@@ -66,6 +66,10 @@ struct feat_snapshot {
 
 struct features;
 
+/* A sensor's sample period, the one staleness is judged by (3 periods), so
+ * other code judges it the same way. */
+int features_period_ms(enum feat_sensor s);
+
 /* NULL if out of memory. */
 struct features *features_new(void);
 void features_free(struct features *f);

@@ -46,13 +46,13 @@ SENSOR_BIN       := build/skyd build/cloudd build/envd build/sensorcheck
 ANALYSIS_SRC  := src/analysis/ephemeris.c src/analysis/features.c src/analysis/statemachine.c \
                  src/analysis/classify.c
 # dsq's query commands (Nick); dump.c stays in DSQ_LIB on the storage side.
-ANALYSIS_DSQ  := src/dsq/analyze.c
+ANALYSIS_DSQ  := src/dsq/analyze.c src/dsq/status.c
 ANALYSIS_TSRC := tests/test_verdict.c tests/test_ephemeris.c tests/test_features.c \
                  tests/test_scenes.c tests/scenes.c tests/test_analyze.c tests/test_statemachine.c \
-                 tests/test_classify.c
+                 tests/test_classify.c tests/test_status.c
 ANALYSIS_HDR  := src/analysis/ephemeris.h src/analysis/features.h src/analysis/verdict.h \
                  tests/data/ephemeris_reference.inc tests/scenes.h src/dsq/analyze.h \
-                 src/analysis/statemachine.h
+                 src/analysis/statemachine.h src/dsq/status.h
 
 # --- fusiond (src/fusiond; Nick; docs/d3-plan.md). Portable parts only. ---
 FUSIOND_SRC  := src/fusiond/tail.c src/fusiond/hub.c

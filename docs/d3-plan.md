@@ -143,10 +143,14 @@ says so → plug back in → re-probe within 60 s → samples → state recovers
 
 ## `dsq status` (our own interface for "honest reporting")
 
-Prints the current state, its rules in words, confidence, each sensor's freshness, and `dskyd`'s
-last heartbeat, read from the store file. No socket to `fusiond` is needed: the STATE and HEARTBEAT
-records are already in the file. If the newest STATE record is older than 2 minutes:
-`state: UNKNOWN (hub not reporting)`, exit 2.
+**Built: `src/dsq/status.{c,h}` (Nick, 2026-12-03).** Prints the current state, since when, its rules in
+words, confidence, each sensor's freshness and latest fault, and `dskyd`'s last heartbeat, read from the
+store file. No socket to `fusiond` is needed: the STATE and HEARTBEAT records are already in the file.
+**Changed from the first version of this plan:** "hub not reporting" means no `fusiond` record *of any
+kind* for 5 minutes (not "newest STATE older than 2 minutes"): `fusiond` writes STATE only on a change or
+every 10 min, so the old rule would cry wolf, while its FEATUREs come every 150 s. Then
+`state: UNKNOWN (hub not reporting)`, what it last said, exit 2. Ages use the monotonic clock, so a wrong
+wall clock can't fake freshness; `--replay` judges a file as of its last record.
 
 ## The soak
 
