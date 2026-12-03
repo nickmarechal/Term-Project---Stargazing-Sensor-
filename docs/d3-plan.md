@@ -81,6 +81,10 @@ time remains.
 
 ## The classifier: `classify()` (signature already in `verdict.h`)
 
+**Built: `src/analysis/classify.c` (Nick, 2026-12-03, at Nick's call; Liam had it on paper).** One
+change from the table below, found while writing the tests: **the clock check comes first.** With an
+unsynced clock the sun's position is a guess, so checking the sun first could say DAYLIGHT at midnight.
+
 Pure function: one snapshot in, one verdict out. The rules in order; the first group that fires
 decides the state, and **every rule that fires sets its bit**, so a verdict can always be explained.
 
@@ -162,8 +166,8 @@ records are already in the file. If the newest STATE record is older than 2 minu
 | Part | Size | Proposed |
 |---|---|---|
 | `dskyd` + systemd unit + `inject.sh` | biggest | **Liam** (mechanism E is his to defend) |
-| `classify()` + its tests | medium, Mac-testable | **Liam** (his in `CLAUDE.md`); or Nick if Liam can't by Friday |
-| `fusiond` (reads the store, state machine, writes STATE/FEATURE) | medium | Nick |
+| `classify()` + its tests | medium, Mac-testable | **Nick** (built 2026-12-03) |
+| `fusiond` (reads the store, state machine, writes STATE/FEATURE) | medium | **Nick** (built 2026-12-03; not yet on Linux) |
 | `store_scan_from` (read only the new records) | small | Liam |
 | `dsq status`, `dsq gaps`, `dsq heartbeats` | small | Nick |
 | Linux build check, then `make deploy` + soak on the Pi | — | Nick (has the Pi) |

@@ -10,7 +10,8 @@
 /* The numbers both partners share, and the classifier's signature. Every enum
  * value here is written to disk (docs/record-and-ipc.md, Payloads), and old
  * files keep their meaning only if they never change: add new ones at the end.
- * tests/test_verdict.c pins them. classify() is written by Liam. */
+ * tests/test_verdict.c pins them. classify() is in src/analysis/classify.c (Nick,
+ * 2026-12-03; d3-plan.md). */
 
 /* v[0] of a STATE record. 0 is never used. */
 enum dsm_state {

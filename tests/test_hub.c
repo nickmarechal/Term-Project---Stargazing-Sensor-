@@ -241,6 +241,9 @@ static void test_overcast_night(void)
 }
 
 /* The demo-day chain: the IR sensor disappears and comes back. */
+/* Where the hub's log lines go during these tests (not the test output). */
+static FILE *quiet;
+
 static void test_unplug_and_recover(void)
 {
     FILE *log = tmpfile();
@@ -264,7 +267,7 @@ static void test_unplug_and_recover(void)
           "the log line that proves it noticed:\n%s", text);
     CHECK(strstr(text, "from=UNKNOWN to=GOOD") != NULL, "and the recovery:\n%s", text);
     CHECK(strstr(text, "synthetic=1") != NULL, "a log line from synthetic data must say so");
-    log_init("dsm-test", stderr);
+    log_init("fusiond", quiet);
     fclose(log);
     hub_free(h);
     free(out);
@@ -339,6 +342,9 @@ static void test_reset(void)
 
 void test_hub(void)
 {
+    /* The hub logs every state change; keep that out of the test output. */
+    quiet = tmpfile();
+    log_init("fusiond", quiet);
     test_start_record();
     test_first_tick_without_data();
     test_clear_night();
@@ -347,4 +353,7 @@ void test_hub(void)
     test_clock_not_synced();
     test_sun_comes_from_the_tick_time();
     test_reset();
+    log_init("dsm-test", NULL);
+    if (quiet != NULL)
+        fclose(quiet);
 }

@@ -91,8 +91,9 @@ runs only on Linux, which is what Liam develops on. Details: [`docs/m3-plan.md`]
   interface between the two sides). Analysis: features, ephemeris, and `dsq`'s query commands.
 - **Liam:** **`src/store/` from M3 on** (`fsync`, counters, read-only scan, batching, `stored`,
   `store_client.c`), **`dsq dump`** (`src/dsq/`), `tests/itest_stored.c`; then mechanism **E** at
-  M4: `src/super/` (`dskyd`), the shm rings, `fusiond`'s ring-draining loop. Analysis:
-  classifier + state machine.
+  M4: `src/super/` (`dskyd`), the shm rings, `fusiond`'s ring-draining loop. (For D3, by Nick's
+  call on 2026-12-03, the classifier, state machine and `fusiond` were written by Nick instead, and the
+  rings are proposed to be cut: [`docs/d3-plan.md`](docs/d3-plan.md).)
 - Mechanism **D** is shared: the format and recovery are Nick's, the daemon that runs them is
   Liam's. Each answers for his own part at the defense.
 - **Linux-only code:** `src/sensors/` I2C and daemons (`<linux/i2c-dev.h>`), `stored` and

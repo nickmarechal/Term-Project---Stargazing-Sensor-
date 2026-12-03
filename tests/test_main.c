@@ -22,6 +22,7 @@ int main(void)
     test_statemachine();
     test_tail();
     test_hub();
+    test_classify();
 
     printf("%d checks, %d failed\n", check_count, check_failures);
     return check_failures == 0 ? 0 : 1;

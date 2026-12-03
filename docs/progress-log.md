@@ -9,6 +9,28 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-03 — the classifier, `classify()` (Nick)
+
+- **`src/analysis/classify.c`**, written by Nick at his call (it was Liam's on paper; `verdict.h`, the
+  team `CLAUDE.md` and `d3-plan.md` now say so). The veto rules from `d3-plan.md`, with **the clock
+  check moved first**: with an unsynced clock the sun's position is a guess. Then sun (facts, need no
+  sensor), IR missing or too little data (UNKNOWN: without the IR a dark overcast sky looks like the
+  best night), then every remaining rule checked and the worst wins, with every rule that fired in
+  `rules`. No baseline yet: GOOD is allowed and flagged `BASELINE_IMMATURE`; it never blocks POOR.
+- **Thresholds are placeholders** (10/18 °C, 1.5 °C, 0.2 mag, dew 1 °C), named in one place, not
+  fitted to our data. Confidence: the published formula; UNKNOWN 0, DAYLIGHT/TWILIGHT 1.
+- **On the synthetic scenes (invented data):** clear → GOOD; overcast → POOR, `OVERCAST`; moonrise →
+  MARGINAL, `MOONLIGHT`; passing cloud → MARGINAL, `BROKEN_CLOUD`. Shows the rules do what they say,
+  not that they are right about real skies.
+- **`fusiond` now builds on Linux,** since `classify.c` exists (in `ANALYSIS_SRC`). Not compiled on Linux
+  yet.
+- **Verified on macOS only:** `make test` 1153 checks, 0 failed; `make asan` clean. Deliberate breakages:
+  27 tried (every boundary, the rule order, each `ok` check, `worst()`, each confidence term); all
+  caught after two weak tests were fixed (a not-ok spread value that wouldn't have fired anyway; a
+  perfect score sitting exactly on the cap). The hub tests no longer print log lines into `make test`.
+
+---
+
 ## 2026-12-03 — `fusiond` part 3: the hub and the program (Nick)
 
 - **`src/fusiond/hub.{c,h}`** (portable, Mac-tested): records in; every tick runs features + ephemeris +
