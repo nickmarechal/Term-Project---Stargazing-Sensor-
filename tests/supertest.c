@@ -101,6 +101,9 @@ static void kill_leftovers(void)
         char *text = slurp(file);
         for (const char *p = text; p && (p = strstr(p, "start pid=")) != NULL; p += 10) {
             pid_t pid = (pid_t)atol(p + 10);
+            /* A child told to stop may still be on its way out: give it a second. */
+            for (int t = 0; t < 20 && pid > 0 && kill(pid, 0) == 0; t++)
+                sleep_ms(50);
             if (pid > 0 && kill(pid, 0) == 0) {
                 kill(pid, SIGKILL);
                 fprintf(stderr, "supertest: killed leftover %s (pid %ld)\n", NAMES[i], (long)pid);
@@ -114,7 +117,7 @@ static void kill_leftovers(void)
 static void fresh(void)
 {
     kill_leftovers();
-    char cmd[600];
+    char cmd[1024];    /* three folder names */
     snprintf(cmd, sizeof cmd, "rm -rf '%s' && mkdir -p '%s/data' '%s/run'", ctl, ctl, ctl);
     if (system(cmd) != 0)
         CHECK(0, "could not make %s", ctl);
@@ -189,7 +192,7 @@ static void test_normal_run(void)
     CHECK(s_stored != NULL && s_skyd != NULL && s_stored < s_skyd, "stored first:\n%s", log);
     free(log);
 
-    char want[400];
+    char want[1024];   /* two folder names of up to 255 bytes, plus the rest */
     snprintf(want, sizeof want, "args=%s/run/stored.sock 0", ctl);
     CHECK(count_in("cloudd.log", want) == 1, "cloudd's arguments: <socket> 0");
     snprintf(want, sizeof want, "args=%s/data/seg-000001.dsm %s/run/stored.sock\n", ctl, ctl);
@@ -223,7 +226,7 @@ static void test_kill_9_restarts(void)
     pid_t victim = last_pid("cloudd");
     CHECK(victim > 0 && kill(victim, SIGKILL) == 0, "kill -9 cloudd (%ld)", (long)victim);
     CHECK(wait_for("cloudd.log", "start pid=", 2, 4000), "restarted within the 1 s backoff");
-    char want[400];
+    char want[1024];   /* two folder names of up to 255 bytes, plus the rest */
     snprintf(want, sizeof want, "args=%s/run/stored.sock 1", ctl);
     CHECK(count_in("cloudd.log", want) == 1, "the restart is run 1");
     CHECK(count_in("dskyd.log", "WARN died name=cloudd") == 1 && count_in("dskyd.log", "sig=9") == 1,

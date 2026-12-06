@@ -111,8 +111,16 @@ static int set_flags(int fd)
 
 static void spawn(struct child *c)
 {
-    char path[PATH_LEN], run[16];
-    snprintf(path, sizeof path, "%s/%s", bin_dir, c->name);
+    /* Room for the folder, "/", and the longest name ("fusiond"). A cut-off
+     * path would start the wrong program or none, so it is checked anyway. */
+    char path[PATH_LEN + 16], run[16];
+    int n = snprintf(path, sizeof path, "%s/%s", bin_dir, c->name);
+    if (n < 0 || (size_t)n >= sizeof path) {
+        log_msg(LVL_ERROR, "path_too_long", "name=%s bin=%s", c->name, bin_dir);
+        policy_started(&c->policy, mono());
+        policy_exited(&c->policy, EXIT_KIND_CRASH, mono());     /* logged, retried, ends as a storm */
+        return;
+    }
     snprintf(run, sizeof run, "%u", c->policy.state == CHILD_NEW ? 0u : c->policy.run + 1);
 
     char *argv[5] = { path, NULL, NULL, NULL, NULL };
