@@ -9,6 +9,44 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-06 (night) — first Linux build of the M4 code; live checks on `darksky.local` (Nick)
+
+- **Sensors rewired and checked** (00:43–00:49): `i2cdetect` `0x29`/`0x5a`/`0x76`; BME280 ID `0x60`, TSL2591 ID
+  `0x50`; `sensorcheck` VALID ×3. Warm-up, 11 readings over 5 min: no warm-up jump; MLX90614 object/die 19.25/19.21 →
+  19.01/19.01 °C and BME280 19.01 → 18.65 °C (the room cooling), pressure 84,688–84,701 Pa, CPU 30–34 °C, power `0x0`.
+- **Light sensor:** a dim room reads 27–65 counts (25x, 100 ms), i.e. a few lux. A flashlight gave one reading of 510
+  counts, then 63–65 with the flashlight left on nearby. It responds to light; the fully dark reading (hardware-log §5)
+  is still untested.
+- **First build of the post-Oct-28 code on Linux:** GCC caught two `-Werror=format-truncation` cases clang didn't
+  (`dskyd`'s program path; `supertest`'s strings): fixed and committed `81d3d10`. On the Pi: `make test` 1290/0,
+  `make itest` 137/0, `make supertest` **29/0 incl. the PDEATHSIG check** (children exit when `dskyd` is killed),
+  `make memcheck` 0 errors and 0 bytes definitely/indirectly lost (two forked itest processes leave 6,144 bytes
+  "still reachable").
+- **5-minute live run under `dskyd`** (`~/dsm/check`, 00:52–00:57): 433 records, no seq gaps, no torn tail; `cloudd`
+  299 (1/s), `skyd` 59 (1/5 s), `envd` 29 (1/10 s); `fusiond` STATE UNKNOWN "too little data" (expected in the first
+  ~15 min: the classifier wants half of 30 min of IR data); RSS `stored` 1,480 KiB, `dskyd` 1,492 KiB; orderly stop.
+  The one WARN (`store_disconnect`, final heartbeat batch not stored) is most likely `timeout` signalling the whole
+  process group; the systemd unit signals `dskyd` alone. To confirm at the soak's end.
+- **An accidental power cut** (the Pi was unplugged at ~01:00): it rebooted healthy, clock synced, `0x0`; the store
+  file was intact (nothing was writing).
+- **October test files archived** to `~/dsm/archive-m3-20261028/` so the soak starts on a fresh file.
+- **Network:** our code's only sockets are the two `AF_UNIX` ones (`store_client.c`, `stored.c`); the boundary grep
+  is clean. The OS listens on SSH (22) and mDNS (5353) and syncs time over NTP.
+- **Pi moved to its soak spot** (01:24: `0x0`, 35.5 °C, all three sensors answering). **`make soakcheck MINUTES=30`
+  started at ~01:30**, detached on the Pi; output in `~/dsm/soakcheck-run.out`, log in `~/dsm/soakcheck/soak.log`.
+- **Rehearsal 1: FAIL (1 check), a bug in the script, not the system.** "dsq status shows cloud STALE" failed
+  because the UNKNOWN check counted lines already in the log, so `dsq status` ran before `cloudd` went stale. The
+  log shows the system did its job: pause 01:44:53 → `UNKNOWN` 01:45:24 (31 s); release 01:47:53 → `POOR`
+  01:48:54. Fixed `tools/soakcheck.sh` to wait for a *new* line; checked against that log and a fake run (PASS).
+- **Rehearsal 2 (01:57–02:27, 30 min, live sensors): PASS, every check.** `kill -9` of `cloudd`, `stored`,
+  `fusiond`: each detected and restarted, sensors reconnected; IR hung → UNKNOWN and `cloud STALE`; IR back →
+  the state recovered; orderly stop, `dskyd` exit 0; 7 heartbeats; exactly the 3 injected deaths; no storm; no
+  sensor absent. 2,465 records, torn tail 0 bytes. RSS `stored` 1,492 → 1,492 KiB, `dskyd` 1,476 → 1,480 KiB
+  (the children show `-1` in the final heartbeat because they're already stopped by then, by design; compare
+  memory using the hourly heartbeats).
+
+---
+
 ## 2026-12-03 — README rewritten for a TA (Nick)
 
 - **`README.md`:** from a blank Pi to a running device (OS and packages from hardware-log §0, wiring from §1,

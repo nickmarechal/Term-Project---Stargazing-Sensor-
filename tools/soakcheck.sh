@@ -91,14 +91,22 @@ expect "INFO started name=stored pid=[0-9]* run=1" 1 10 "stored restarted"
 at 15; "$repo/tools/inject.sh" kill9 fusiond >/dev/null
 expect "WARN died name=fusiond" 1 10 "kill -9 fusiond detected"
 expect "INFO started name=fusiond pid=[0-9]* run=1" 1 10 "fusiond restarted"
-at 20; "$repo/tools/inject.sh" pause cloudd start >/dev/null
+# State lines already in the log don't count (there is one at every fusiond
+# start): each check waits for a NEW one after its fault.
+seen() { grep -c -- "$1" "$log" || true; }
+to_unknown="fusiond\[[0-9]*\] INFO state from=[A-Z]* to=UNKNOWN"
+from_unknown="fusiond\[[0-9]*\] INFO state from=UNKNOWN to="
+
+at 20; before=$(seen "$to_unknown")
+"$repo/tools/inject.sh" pause cloudd start >/dev/null
 if [ "$fake" -eq 0 ]; then
-    expect "fusiond\[[0-9]*\] INFO state from=[A-Z]* to=UNKNOWN" 1 120 "IR hung: fusiond degrades to UNKNOWN"
+    expect "$to_unknown" $((before + 1)) 120 "IR hung: fusiond degrades to UNKNOWN"
     if "$repo/build/dsq" status "$store" 2>/dev/null | grep -q "cloud  STALE"; then pass "dsq status shows cloud STALE"
     else fail "dsq status shows cloud STALE"; fi
 fi
-at 23; "$repo/tools/inject.sh" pause cloudd end >/dev/null
-[ "$fake" -eq 0 ] && expect "fusiond\[[0-9]*\] INFO state from=UNKNOWN to=" 2 300 "IR back: the state recovers"
+at 23; before=$(seen "$from_unknown")
+"$repo/tools/inject.sh" pause cloudd end >/dev/null
+[ "$fake" -eq 0 ] && expect "$from_unknown" $((before + 1)) 300 "IR back: the state recovers"
 
 at "$minutes"
 kill -TERM "$dskyd"
