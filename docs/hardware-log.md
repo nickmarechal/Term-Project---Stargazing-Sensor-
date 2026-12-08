@@ -20,13 +20,14 @@ found.
 | Bring-up step (sections below) | `darksky.local` (device of record) | `starlight.local` (dev only) |
 |---|---|---|
 | §0 Pi set up: SSH, I2C on, `get_throttled` | done 2026-10-27 | |
-| §1 `i2cdetect -y 1` | | |
-| §2 BME280 chip ID | | |
+| §1 `i2cdetect -y 1` | done 2026-10-28 (`0x29`, `0x5a`, `0x76`) | |
+| §2 BME280 chip ID | done 2026-10-28 (`0x60`, genuine) | |
 | §3 MLX90614 sky vs. wall | | |
 | §4 window material | | |
 | §5 TSL2591 dark offset | partial 2026-12-08 (dark room, not sealed) | |
 
-**Kit differences:** none recorded yet. Neither kit is wired (2026-10-27).
+**Kit differences:** none recorded yet. `darksky.local` was wired on 2026-10-28; `starlight.local` has no
+bring-up results in this log.
 
 ## Status
 

@@ -34,10 +34,13 @@ and is not required to work in this repo.)
   the 2026-10-27 M2 entry of [`docs/progress-log.md`](docs/progress-log.md)) were confirmed by
   Nick on 2026-10-28. Values marked (a) are datasheet assumptions,
   not measurements. Record, IPC and supervision detail: [`docs/record-and-ipc.md`](docs/record-and-ipc.md).
-- **Next action: M4, per [`docs/m4-plan.md`](docs/m4-plan.md)** (spec week 14, Nov 23–27, may shift;
-  check Canvas; target code freeze Nov 20). It says who does what, the interfaces between the two
-  sides, and the steps for each. **M3 met 2026-10-28** ([`docs/m3-checkpoint.md`](docs/m3-checkpoint.md)).
-  Hardware-log §3–5 on `darksky.local` are still open.
+- **Next action: finish D3 (M4 + M5 + M6), due Wed 2026-12-09**, per [`docs/d3-plan.md`](docs/d3-plan.md)
+  (it replaced the step lists in `docs/m4-plan.md`). **The 48-hour soak is done** (2026-12-06 →
+  2026-12-08 on `darksky.local`; raw files in [`soak/2026-12-06/`](soak/2026-12-06/)), and `skyd` got
+  automatic range after it. **Still to do:** `EVALUATION.md` (still a skeleton), M4/M5 transcripts copied
+  into `transcripts/<partner>/` (the latest copies are M3, 2026-10-28), each partner's PROMPTLOG and
+  REFLECTION, the M5 tar. Hardware-log §3–4 are open and §5 is partial. **M3 met 2026-10-28**
+  ([`docs/m3-checkpoint.md`](docs/m3-checkpoint.md)).
 - **Open gap:** the problem memo names an archetype, not a named individual. Outreach to the
   Northern Colorado Astronomical Society / CSU astronomy faculty still pending.
 
