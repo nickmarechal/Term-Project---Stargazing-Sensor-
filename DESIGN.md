@@ -176,3 +176,16 @@ What M2 got wrong or changed later, as spec §12 asks for at M5.
 - **2026-11-06, interfaces:** `src/analysis/` headers and `docs/m4-plan.md` added. **Proposed, pending
   Liam:** all 10 features are written together every 150 s, which keeps the 4-per-minute FEATURE rate
   above.
+- **2026-12-08, TSL2591 automatic range (after the soak).** The soak showed the fixed setting (25x, 100 ms)
+  reads `ch0=0` whenever the room is dark: 12,061 of 34,570 `skyd` samples (35%). A moonless sky is
+  dimmer still, so the brightness channel would have been blind on exactly the nights the device is for.
+  `skyd` now moves one step per reading along a ladder (1x, 25x, 428x, 9876x at 100 ms, then 9876x at
+  200…600 ms): up when `ch0 < 100`, down when `ch0` is over half of full scale or a channel saturates
+  (`tsl_next_control`, `src/sensors/convert.c`). It reads the setting back from the chip at every
+  reading, so a failed write can't mislabel records. Records already carried gain and integration
+  time and `features.c` already divides by them, so the record format, features and classifier are
+  unchanged. Evidence: 4,227 unit checks incl. no-flapping and only-ladder-values; 6 mutants caught;
+  19 min live on `darksky.local` (room light → 585 counts at 428x; dark room → 1,140 at 9876x, where
+  the old setting reads about 3; flashlight → one saturated reading marked not VALID, recovered in 20 s);
+  measured gain ratios 17.2x (datasheet 17.1x) and 23.3x (datasheet 23.1x). **The 48-hour soak ran on
+  the code before this change (`81d3d10`); the new `skyd` has not had a soak.**

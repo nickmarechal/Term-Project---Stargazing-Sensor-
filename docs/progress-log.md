@@ -9,6 +9,35 @@ verified, and what it leaves open.
 
 ---
 
+## 2026-12-08 — automatic range for the TSL2591 (Nick)
+
+- **Why:** the soak (entry below) showed `ch0=0` for 35% of `skyd` samples, every time the room was dark. At
+  25x / 100 ms one count is roughly 0.1–0.2 lux (datasheet formula, not measured); a moonless sky is far
+  below that.
+- **Step 1, `916a6e6`:** `tsl_next_control()` in `src/sensors/convert.c`, pure logic, tested first. Ladder
+  1x, 25x, 428x, 9876x at 100 ms, then 9876x at 200…600 ms; up when `ch0 < 100`, down when `ch0` is over half
+  of full scale or a channel saturates; off-ladder → 25x/100 ms. Tests: every step's up/down/stay and edges,
+  no flapping between any two neighbours (with the typical gains), and all 256 control values × 11 readings
+  only ever give ladder values (CONTROL bit 7 is SRESET). A test written first caught "too bright and too
+  dark at once" stepping *up* at the bottom. 6 mutants caught after a forced rebuild each (a first round was
+  partly stale: restoring a file in the same second as the last build made `make` skip the rebuild).
+- **Step 2, `3ec09b6`:** `src/sensors/chips.c` reads CONTROL back from the chip at every reading (masked to
+  `0x37`, since bits 6/3/7 have no documented read value), labels the record with it, then writes the next
+  setting and logs `INFO range from=… to=…`. A failed write logs `range_write_fail` and keeps the reading;
+  the next read-back shows the truth. No `static` state. GCC `-Werror` clean on the Pi; `make test` 4,227/0
+  on both. First live read-back: `0x20` after one step, as written.
+- **Step 3, live on `darksky.local`** (12:14–12:33, own folder `~/dsm/rt`, not the soak's): room light 34 at
+  25x → 585 at 428x, steady; room darkened → 49 at 428x → about 1,140 at 9876x, steady (the old setting would
+  read about 3); flashlight → one `37888/37888` reading, correctly not VALID → 428x → back to 9876x within 20 s.
+  Measured gain ratios 17.2x and 23.3x vs. the datasheet's 17.1x and 23.1x. 0 WARN/ERROR in 19 minutes; orderly
+  stop. The 30-minute rehearsal on the new build was skipped (Nick's call: the soak already shows the system
+  runs and recovers on its own; only `skyd`'s chip handling changed).
+- **Open:** the sealed dark floor (hardware-log §5); whether a range change at night ever trips "brightness
+  unstable" (it was daytime, so the night rules didn't run); a 0 at the top setting should read "darker than
+  the sensor can measure", not "sensor missing" (`features.c` / `classify.c`).
+
+---
+
 ## 2026-12-08 — the 48-hour soak: complete (Nick)
 
 - **Ran on `darksky.local` under systemd, indoors (Nick's room), live sensors**, from Sun 2026-12-06 10:28:25 to

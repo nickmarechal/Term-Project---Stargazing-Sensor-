@@ -10,10 +10,12 @@ sun and moon's positions computed on the device. **Why two kinds of sensor:** at
 sky is *darker* than a clear one, so a light meter alone would call the worst night of the month GOOD.
 The IR sensor sees the cloud. Who it's for and why: [`PROBLEM.md`](PROBLEM.md).
 
-> **Status, 2026-12-03 (M4).** Everything below builds and passes its tests on macOS. **The code written
-> since 2026-10-28 (`fusiond`, the classifier, `dskyd`, `dsq status`, the soak tools) has not yet been
-> built or run on Linux or the Pi**; that's the next step. Where we are: [`docs/progress-log.md`](docs/progress-log.md).
-> What's left: [`docs/d3-plan.md`](docs/d3-plan.md).
+> **Status, 2026-12-08 (M4).** Everything below builds and passes its tests on macOS and on the Pi
+> (`darksky.local`). **The 48-hour soak is done** (2026-12-06 10:28 → 2026-12-08 10:29, indoors, live
+> sensors): two injected faults detected and recovered, memory flat, 234,821 records, 0 bad. Raw log and
+> data: [`soak/2026-12-06/`](soak/2026-12-06/). **After the soak**, the brightness sensor got automatic
+> range (it read 0 in the dark at its old fixed setting); that one program hasn't had a soak, only unit
+> tests and 19 minutes live. Where we are: [`docs/progress-log.md`](docs/progress-log.md).
 
 ## From a blank Pi to a running device
 
@@ -156,7 +158,14 @@ Test data that isn't from the real sky (`build/mkscene` scenes, the fake childre
 - **No real-sky validation yet.** The classifier's thresholds (10 and 18 °C, 1.5 °C, 0.2 mag) are
   placeholders from general cloud-sensor practice. Every accuracy claim waits on real nights and an
   observation log.
-- **Brightness is relative**, never an absolute sky quality reading: we have no reference meter.
+- **Brightness is relative**, never an absolute sky quality reading: we have no reference meter. Its
+  noise floor (the sensor sealed at 9876x / 600 ms) isn't measured yet, so we can't yet say how dark a
+  sky it can tell apart.
+- **The soak ran before automatic range.** The 48-hour run used `skyd` with a fixed 25x / 100 ms setting
+  (`81d3d10`), which read 0 in the dark 35% of the time; the current `skyd` has unit tests and 19 minutes
+  live on the device behind it, not 48 hours.
+- **The soak was indoors**, so its night verdicts (POOR, "overcast": the IR sensor saw a warm ceiling)
+  show the pipeline working, not sky accuracy.
 - **No humidity correction yet** for the IR reading, and no site baseline: GOOD is shown with "darkness
   not rated yet".
 - **No hang detection in the supervisor;** a frozen program shows up as stale data and an UNKNOWN verdict

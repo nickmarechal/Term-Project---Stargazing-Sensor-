@@ -24,7 +24,7 @@ found.
 | §2 BME280 chip ID | | |
 | §3 MLX90614 sky vs. wall | | |
 | §4 window material | | |
-| §5 TSL2591 dark offset | | |
+| §5 TSL2591 dark offset | partial 2026-12-08 (dark room, not sealed) | |
 
 **Kit differences:** none recorded yet. Neither kit is wired (2026-10-27).
 
@@ -182,11 +182,22 @@ window blinds the cloud sensor entirely. Thin polyethylene film is expected to p
 Max gain (9876×), 600 ms integration, sensor sealed in a light-tight box. This is the noise floor
 every night-sky reading sits on, so it has to be characterised before any brightness claim.
 
+**Not done yet: the sensor has not been sealed.** What exists so far (2026-12-08, `darksky.local`, with
+automatic range, `3ec09b6`; raw lines in `~/dsm/rt/log` and `~/dsm/rt/data/seg-000001.dsm` on the Pi):
+
 ```
-(paste readings)
+room light, midday     25x/100ms   ch0=34   ch1=8     -> range up
+                      428x/100ms   ch0=585  ch1=134   (steady)
+room dark, midday     428x/100ms   ch0=49   ch1=12    -> range up
+                     9876x/100ms   ch0=1132..1155  ch1=306..317  (steady, 3 min)
+flashlight           9876x/100ms   ch0=37888 ch1=37888  not VALID -> range down
 ```
 
-**Result:**
+**Result so far:** a dark room at midday (light still leaking in) reads about 1,140 counts at 9876x / 100 ms,
+so it never needed the longer times; the floor is below that and still unmeasured. **Measured gain ratios,
+the same light read at two settings 5 s apart:** 428x/25x = 585/34 = **17.2** (datasheet 17.1);
+9876x/428x = 1,140/49 = **23.3** (datasheet 23.1). Both within 1%, so a range change doesn't show up as
+the sky changing. Still to do: seal it, let it reach 9876x / 600 ms, record the floor.
 
 ## 6. DS3231 timekeeping across power loss
 
