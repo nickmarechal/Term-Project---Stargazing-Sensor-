@@ -139,6 +139,108 @@ static void test_tsl_fill(void)
     CHECK(!(r.flags & DSM_FLAG_VALID), "reserved ATIME, still VALID");
 }
 
+/* The range ladder, least to most sensitive, written out here on its own so
+ * a wrong ladder in convert.c can't agree with itself. */
+static const uint8_t LADDER[] = {0x00, 0x10, 0x20, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35};
+#define NLADDER ((int)(sizeof LADDER / sizeof LADDER[0]))
+
+/* How much light one count stands for, relative: gain x time. Typical gains. */
+static double sensitivity(uint8_t c) { return (double)tsl_gain(c) * tsl_integration_ms(c); }
+
+static void test_tsl_range_steps(void)
+{
+    /* The ladder really is in order of sensitivity, and starts at the old
+     * fixed setting's neighbour: 25x/100 ms is step 1. */
+    for (int i = 1; i < NLADDER; i++)
+        CHECK(sensitivity(LADDER[i]) > sensitivity(LADDER[i - 1]), "ladder out of order at %d", i);
+    CHECK(TSL_CONTROL_START == 0x10, "start 0x%02X", TSL_CONTROL_START);
+
+    for (int i = 0; i < NLADDER; i++) {
+        uint8_t c = LADDER[i];
+        uint8_t up = LADDER[i + 1 < NLADDER ? i + 1 : i];
+        uint8_t down = LADDER[i > 0 ? i - 1 : i];
+        uint16_t max = tsl_max_count(c);
+        uint16_t half = (uint16_t)(max / 2);
+        uint8_t got;
+
+        /* Too dark: one step up (the top step stays). 0 counts too. */
+        got = tsl_next_control(c, TSL_RANGE_LOW - 1, 0);
+        CHECK(got == up, "step %d, ch0 %d: 0x%02X, want 0x%02X", i, TSL_RANGE_LOW - 1, got, up);
+        got = tsl_next_control(c, 0, 0);
+        CHECK(got == up, "step %d, ch0 0: 0x%02X, want 0x%02X", i, got, up);
+
+        /* In the band, both edges included: stay. */
+        got = tsl_next_control(c, TSL_RANGE_LOW, 0);
+        CHECK(got == c, "step %d, ch0 at the low edge moved to 0x%02X", i, got);
+        got = tsl_next_control(c, half, half);
+        CHECK(got == c, "step %d, ch0 at half scale moved to 0x%02X", i, got);
+
+        /* Too bright: one step down (the bottom step stays). */
+        got = tsl_next_control(c, (uint16_t)(half + 1), 0);
+        CHECK(got == down, "step %d, over half: 0x%02X, want 0x%02X", i, got, down);
+        got = tsl_next_control(c, max, max);
+        CHECK(got == down, "step %d, saturated: 0x%02X, want 0x%02X", i, got, down);
+
+        /* The IR channel at full scale alone also means too bright. */
+        got = tsl_next_control(c, 1000, max);
+        CHECK(got == down, "step %d, CH1 saturated: 0x%02X, want 0x%02X", i, got, down);
+
+        /* Too bright wins over too dark, even when the counts disagree
+         * (can't happen on the chip, CH0 >= CH1, but never step up into
+         * more light): at the bottom that means stay. */
+        got = tsl_next_control(c, TSL_RANGE_LOW - 1, max);
+        CHECK(got == down, "step %d, dark CH0 + saturated CH1: 0x%02X, want 0x%02X", i, got, down);
+    }
+}
+
+/* One step must never make the next reading cross the opposite limit, or it
+ * would flip back and forth every 5 s. With the typical gains: just under the
+ * low limit, stepping up must land at or under half scale; just over half
+ * scale, stepping down must land at or over the low limit. */
+static void test_tsl_range_no_flapping(void)
+{
+    for (int i = 0; i + 1 < NLADDER; i++) {
+        uint8_t lo = LADDER[i], hi = LADDER[i + 1];
+        double ratio = sensitivity(hi) / sensitivity(lo);
+
+        double after_up = (TSL_RANGE_LOW - 1) * ratio;
+        CHECK(after_up <= tsl_max_count(hi) / 2,
+              "step %d -> %d: %d counts become %.0f, over half scale %u", i, i + 1,
+              TSL_RANGE_LOW - 1, after_up, tsl_max_count(hi) / 2);
+        CHECK(tsl_next_control(hi, (uint16_t)after_up, 0) == hi,
+              "step %d -> %d: the next reading would step back down", i, i + 1);
+
+        double after_down = (tsl_max_count(hi) / 2 + 1) / ratio;
+        CHECK(after_down >= TSL_RANGE_LOW,
+              "step %d -> %d: %u counts become %.0f, under the low limit", i + 1, i,
+              tsl_max_count(hi) / 2 + 1, after_down);
+        CHECK(tsl_next_control(lo, (uint16_t)after_down, 0) == lo,
+              "step %d -> %d: the next reading would step back up", i + 1, i);
+    }
+}
+
+/* Off the ladder (1x/600 ms, a reserved ATIME, stray high bits) goes back to
+ * the start. And no answer ever sets a bit outside AGAIN and ATIME: bit 7 is
+ * SRESET, which resets the chip. */
+static void test_tsl_range_only_ladder_values(void)
+{
+    const uint8_t off[] = {0x05, 0x16, 0x07, 0x80, 0x90, 0x40, 0x08, 0xFF};
+    for (size_t k = 0; k < sizeof off; k++) {
+        uint8_t got = tsl_next_control(off[k], 1000, 0);
+        CHECK(got == TSL_CONTROL_START, "off-ladder 0x%02X gave 0x%02X", off[k], got);
+    }
+
+    const uint16_t counts[] = {0, 1, 99, 100, 5000, 18944, 18945, 32767, 32768, 37888, 65535};
+    for (int c = 0; c < 256; c++)
+        for (size_t k = 0; k < sizeof counts / sizeof counts[0]; k++) {
+            uint8_t got = tsl_next_control((uint8_t)c, counts[k], counts[k]);
+            int on = 0;
+            for (int i = 0; i < NLADDER; i++)
+                on |= got == LADDER[i];
+            CHECK(on && (got & ~0x37) == 0, "control 0x%02X, ch0 %u gave 0x%02X", c, counts[k], got);
+        }
+}
+
 /* ---------------- BME280 ---------------- */
 
 /* Realistic trimming values. Which chip they come from doesn't matter:
@@ -329,6 +431,9 @@ void test_convert(void)
     test_mlx_fill();
     test_tsl_control_fields();
     test_tsl_fill();
+    test_tsl_range_steps();
+    test_tsl_range_no_flapping();
+    test_tsl_range_only_ladder_values();
     test_bme280_matches_float_formulas();
     test_bme280_parse_calib();
     test_bme280_parse_data();

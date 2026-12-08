@@ -58,6 +58,21 @@ int32_t tsl_gain(uint8_t control);            /* 1, 25, 428 or 9876 (typical) */
 int32_t tsl_integration_ms(uint8_t control);  /* 100..600; 0 if ATIME is reserved */
 uint16_t tsl_max_count(uint8_t control);      /* 37888 at 100 ms, else 65535 */
 
+/* Automatic range. At one fixed setting (25x, 100 ms) the chip read 0 in a
+ * dark room for 35% of the soak (progress-log 2026-12-08), and a dark sky is
+ * dimmer still. So after each reading, skyd moves one step along a ladder of
+ * settings, least to most sensitive:
+ *   1x/100ms, 25x/100, 428x/100, 9876x/100, 9876x/200 ... 9876x/600
+ * One step more sensitive if CH0 < TSL_RANGE_LOW; one step less if CH0 is
+ * over half of full scale or either channel is at full scale; else stay.
+ * The biggest jump between steps is 23x (428 -> 9876), so a step can't land
+ * the next reading past the opposite limit: no flapping. A control value
+ * not on the ladder gives TSL_CONTROL_START. Only ever returns ladder
+ * values, so CONTROL bit 7 (SRESET, resets the chip) is never set. */
+#define TSL_CONTROL_START 0x10   /* 25x, 100 ms: the old fixed setting */
+#define TSL_RANGE_LOW     100
+uint8_t tsl_next_control(uint8_t control, uint16_t ch0, uint16_t ch1);
+
 /* data = the 4 bytes read from C0DATAL on: CH0 low, high, CH1 low, high.
  * SAMPLE payload: v[0] = CH0, v[1] = CH1, v[2] = gain, v[3] = ms.
  * VALID unless a channel reached full scale (saturated) or ATIME is

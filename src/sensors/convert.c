@@ -61,6 +61,28 @@ uint16_t tsl_max_count(uint8_t control)
     return (control & 0x7) == 0 ? 37888 : 65535;
 }
 
+uint8_t tsl_next_control(uint8_t control, uint16_t ch0, uint16_t ch1)
+{
+    /* Gain first (the big steps), then longer times at the top gain. */
+    static const uint8_t ladder[] = {0x00, 0x10, 0x20, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35};
+    const int top = (int)(sizeof ladder / sizeof ladder[0]) - 1;
+
+    int i = 0;
+    while (i <= top && ladder[i] != control)
+        i++;
+    if (i > top)
+        return TSL_CONTROL_START;   /* not ours: start over somewhere known */
+
+    uint16_t max = tsl_max_count(control);
+    if (ch0 > max / 2 || ch1 >= max) {
+        if (i > 0)
+            i--;                    /* too bright, or a channel at full scale */
+    } else if (ch0 < TSL_RANGE_LOW && i < top) {
+        i++;                        /* too dark to measure well */
+    }
+    return ladder[i];
+}
+
 void tsl_fill(struct dsm_record *r, const uint8_t data[4], uint8_t control)
 {
     uint16_t ch0 = (uint16_t)(data[0] | (data[1] << 8));   /* low byte comes first */
