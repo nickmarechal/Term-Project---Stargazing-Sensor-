@@ -9,7 +9,32 @@ verified, and what it leaves open.
 
 ---
 
-## 2026-12-06 (night) — first Linux build of the M4 code; live checks on `darksky.local` (Nick)
+## 2026-12-08 — the 48-hour soak: complete (Nick)
+
+- **Ran on `darksky.local` under systemd, indoors (Nick's room), live sensors**, from Sun 2026-12-06 10:28:25 to
+  Tue 2026-12-08 10:29:16 MST (`dsm-stop` timer). Raw evidence: [`soak/2026-12-06/`](../soak/2026-12-06/)
+  (`soak.log`, `seg-000001.dsm`, `pause-run.out`; sha256 matched the Pi's copies).
+- **Spec checklist:** timestamped start; 49 heartbeat rounds, hourly, none missed; orderly end (sensors and
+  `fusiond` first, `stored` last, every exit code 0, systemd `Result=success`, `NRestarts=0`).
+- **Injected faults (both PROVOKED, logged before acting):**
+  - `kill -9 cloudd` at 22:52:26 on 12-06: detected the same ms, restarted as run 1 after 1 s, reconnected with
+    `dropped=0`. The verdict didn't change (a 1 s gap isn't stale).
+  - `pause cloudd` (SIGSTOP) for 10 min, 22:58:18–23:08:18: POOR → UNKNOWN "a sensor is missing" at 22:58:25,
+    `cloud STALE`; back to POOR at 23:08:55.
+  - The first attempt, scheduled for 16:29, **didn't happen**: systemd had created `soak.log` as root, so
+    `inject.sh` couldn't write its PROVOKED line and (correctly) refused to act. Fixed by hand with `chown`, and
+    for future installs in `tools/install-service.sh` (`3555634`).
+- **Numbers:** 234,821 records, 0 bad, 0 dropped by any program, torn tail 0 bytes. RSS identical in every
+  hourly heartbeat (`stored` 1,492, `skyd` 1,472, `cloudd` 1,476, `envd` 1,480, `fusiond` 1,960 KiB; `dskyd`
+  1,492 → 1,496). 52 s of CPU in 48 h. Power `0x0`, 36–38 °C. The 12-06 `store_disconnect` WARN didn't recur:
+  it was the `timeout` test harness, not the system.
+- **Verdicts:** DAYLIGHT → TWILIGHT → night → TWILIGHT → DAYLIGHT, twice, on time. Night verdicts were POOR
+  "overcast": indoors, the IR sensor sees a warm ceiling. **They show the pipeline works, not sky accuracy.**
+- **Finding: the TSL2591 can't see in the dark at 25x / 100 ms.** 12,061 of 34,570 `skyd` samples (35%) were
+  `ch0=0`, every time the room was dark. `features.c` treats 0 counts as unusable, so night 2 reported
+  `SENSOR_MISSING` (POOR, confidence 0.30): safe, but mislabeled, since the sensor was present. Outdoors it
+  would almost certainly read 0 under a dark sky. Fix proposed: automatic gain/integration time in `skyd`.
+
 
 - **Sensors rewired and checked** (00:43–00:49): `i2cdetect` `0x29`/`0x5a`/`0x76`; BME280 ID `0x60`, TSL2591 ID
   `0x50`; `sensorcheck` VALID ×3. Warm-up, 11 readings over 5 min: no warm-up jump; MLX90614 object/die 19.25/19.21 →
