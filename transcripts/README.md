@@ -69,6 +69,15 @@ sessions. Working in one shared login defeats this and costs **both** partners.
   crash demo and valgrind runs), plus all five of its subagent sessions. Same single edit as
   M2: the password Nick typed on 2026-10-27 replaced with `[REDACTED-PASSWORD]` (34
   occurrences, same `sed`; 0 invalid JSON lines after). Nothing else changed.
+- `nick/2026-12-08-m4-m5/` — the same session again, snapshot of 2026-12-08 (7,932 lines; everything
+  since M3: the M4 plan, ephemeris, features, scenes, `dsq analyze`, the D3 plan, `fusiond`, the
+  classifier, `dskyd`, the soak tooling, the first Linux build, the 48-hour soak, automatic range for
+  the TSL2591, and the evaluation). Same single edit as M2/M3: the password typed on 2026-10-27
+  replaced with `[REDACTED-PASSWORD]` (40 markers). Checked: with that edit, its first 4,246 lines are
+  byte-identical to the M3 copy; 0 invalid JSON lines; no other secrets typed since M3. Its five
+  subagent sessions are unchanged since M3 (byte-identical), so they are not copied again: see
+  `nick/2026-10-28-m3/`. The other sessions in the same project directory are HW1, HW2 and the course
+  notes, not this project, so they are not included.
 - `liam/2026-09-23-m0-m1/` — Liam Sagal's sessions from this repo's own project directory
   (`~/.claude/projects/-s-parsons-g-under-C837127061-cs370-Term-Project/`). Copied as-is,
   unedited.
