@@ -1,6 +1,7 @@
 #include "sensors/chips.h"
 #include "sensors/convert.h"
 #include "sensors/i2c.h"
+#include "common/log.h"
 
 #include <errno.h>
 #include <time.h>
@@ -12,9 +13,10 @@ static void sleep_ms(long ms)
         ;
 }
 
-/* ---- TSL2591: medium gain (25x), 100 ms. ---- */
-
-#define TSL_CONTROL_VALUE 0x10   /* AGAIN = 01 (medium), ATIME = 000 (100 ms) */
+/* ---- TSL2591: automatic range (convert.h, tsl_next_control). ----
+ * Starts at 25x / 100 ms and moves one step per reading. The setting is read
+ * back from the chip every time rather than remembered, so a write that
+ * failed halfway can't leave the records labelled with the wrong setting. */
 
 static int tsl_setup(int fd, uint8_t *id)
 {
@@ -22,7 +24,7 @@ static int tsl_setup(int fd, uint8_t *id)
         return SETUP_IO;
     if (*id != TSL_ID_VALUE)
         return SETUP_WRONG_ID;
-    if (i2c_write_reg(fd, TSL_ADDR, TSL_CMD | TSL_CONTROL, TSL_CONTROL_VALUE) != 0
+    if (i2c_write_reg(fd, TSL_ADDR, TSL_CMD | TSL_CONTROL, TSL_CONTROL_START) != 0
         || i2c_write_reg(fd, TSL_ADDR, TSL_CMD | TSL_ENABLE, TSL_PON | TSL_AEN) != 0)
         return SETUP_IO;
     sleep_ms(120);   /* let the first 100 ms integration finish */
@@ -31,17 +33,38 @@ static int tsl_setup(int fd, uint8_t *id)
 
 static int tsl_read(int fd, struct dsm_record *r)
 {
-    uint8_t status, data[4];
-    if (i2c_read_regs(fd, TSL_ADDR, TSL_CMD | TSL_STATUS, &status, 1) != 0)
+    uint8_t control, status, data[4];
+    if (i2c_read_regs(fd, TSL_ADDR, TSL_CMD | TSL_CONTROL, &control, 1) != 0
+        || i2c_read_regs(fd, TSL_ADDR, TSL_CMD | TSL_STATUS, &status, 1) != 0)
         return -1;
     if (!(status & TSL_AVALID)) {
         errno = EAGAIN;      /* no finished integration yet */
         return -1;
     }
+    /* Only AGAIN (5:4) and ATIME (2:0) mean anything here. Bit 7 (SRESET) and
+     * the reserved bits 6 and 3 have no documented read value, and a stray 1
+     * would look like a setting off the ladder and reset the range every 5 s. */
+    control &= 0x37;
     /* All four bytes in one read, so CH0 and CH1 come from the same cycle. */
     if (i2c_read_regs(fd, TSL_ADDR, TSL_CMD | TSL_C0DATAL, data, 4) != 0)
         return -1;
-    tsl_fill(r, data, TSL_CONTROL_VALUE);
+    tsl_fill(r, data, control);
+
+    /* The setting for the next reading. It's 5 s away and the longest
+     * integration is 600 ms, so the chip will have finished several full
+     * cycles at the new setting by then: no reading is thrown away. */
+    uint8_t next = tsl_next_control(control, (uint16_t)r->v[0], (uint16_t)r->v[1]);
+    if (next == control)
+        return 0;
+    if (i2c_write_reg(fd, TSL_ADDR, TSL_CMD | TSL_CONTROL, next) != 0) {
+        /* This reading is still good. The next one reads the setting back,
+         * whatever the chip ended up with, and tries again. */
+        log_msg(LVL_WARN, "range_write_fail", "errno=%d", errno);
+        return 0;
+    }
+    log_msg(LVL_INFO, "range", "from=%dx/%dms to=%dx/%dms ch0=%d ch1=%d",
+            tsl_gain(control), tsl_integration_ms(control), tsl_gain(next),
+            tsl_integration_ms(next), r->v[0], r->v[1]);
     return 0;
 }
 
