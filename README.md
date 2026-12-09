@@ -168,6 +168,9 @@ Test data that isn't from the real sky (`build/mkscene` scenes, the fake childre
   show the pipeline working, not sky accuracy.
 - **No humidity correction yet** for the IR reading, and no site baseline: GOOD is shown with "darkness
   not rated yet".
+- **A torn segment header isn't repaired:** if a crash leaves a segment file shorter than its
+  24-byte header, `stored` refuses it instead of recreating it, and won't start until the file is
+  moved aside (decision 18 in `DESIGN.md`, never implemented).
 - **No hang detection in the supervisor;** a frozen program shows up as stale data and an UNKNOWN verdict
   instead.
 - **No RTC:** offline after a reboot, the device says UNKNOWN until it gets network time.

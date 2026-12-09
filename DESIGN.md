@@ -103,7 +103,8 @@ Decided, not yet built, except parts marked *implemented*; details in [`docs/rec
 - **Power cut mid-write:** ≤ 60 s lost. On start, `stored` CRC-checks each slot of the open
   segment (closed ones were `fsync()`ed), truncates at the first bad one (torn or zero tail; zeros
   never pass, *tested*) and logs counts; a 1–23 B file named like our segment is a torn header,
-  recreated. *Implemented* (116 checks, ASan/valgrind clean): header checks, refusing foreign
+  to be recreated (**not implemented**: `store_open` refuses it as `STORE_ERR_FORMAT`; see the
+  changelog). *Implemented* (116 checks, ASan/valgrind clean): header checks, refusing foreign
   files and unsealed records, stop after a failed write. M3: recovery, batching, `fsync`.
 
 ## Constraints and substitutions
@@ -166,6 +167,10 @@ docs, the device of record.
 ## Changelog since M2
 
 What M2 got wrong or changed later, as spec §12 asks for at M5.
+
+- **Not implemented, decision 18 (torn header):** a segment file shorter than its 24-byte header was
+  meant to be recreated. `store_open` instead refuses it (`STORE_ERR_FORMAT`, file untouched), so
+  `stored` won't start on that segment until the file is moved aside by hand. Known limitation.
 
 - **2026-10-28, ownership:** sensors moved to Nick because only `darksky.local` was wired; the storage
   side from M3 on moved to Liam because `stored`'s socket runs only on Linux, which he develops on.

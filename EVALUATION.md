@@ -204,3 +204,6 @@ Log excerpts from the soak's two injected faults:
   with the sensor sealed at maximum sensitivity.
 - **No humidity correction** for the IR reading yet; it needs real outdoor nights to fit.
 - **2 `envd` readings with BME280 reset values**, cause not found (see Domain metric).
+- **Torn segment header isn't repaired** (`DESIGN.md` decision 18, never implemented): a segment file
+  shorter than its 24-byte header is refused, not recreated, so `stored` won't start on it until the
+  file is moved aside. Not tested on the device.
