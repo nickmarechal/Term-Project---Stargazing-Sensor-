@@ -1,7 +1,7 @@
 # Evaluation Report (M5)
 
-> **STATUS: IN PROGRESS (2026-12-08).** Written from the 48-hour soak so far. Sections marked
-> **PENDING** need the scripted fault run (idle and loaded CPU), still to do. Every number here can be
+> **STATUS: FINAL (2026-12-08).** Written from the 48-hour soak, the rehearsals, and the test and
+> checkpoint evidence already in the repo. What we didn't measure is listed under **Limitations**. Every number here can be
 > re-measured: the raw files are in [`soak/2026-12-06/`](soak/2026-12-06/), and
 > `python3 tools/soak_stats.py soak/2026-12-06/seg-000001.dsm docs/eval` prints them and redraws the plots.
 
@@ -66,7 +66,8 @@ nominal period, in ms. 224,699 intervals.
   one way (every record has its true `t_mono`, so nothing is mislabeled), but those 600 records are
   not 600 seconds of sky. **Finding: after a hang, a sensor program should skip missed deadlines, not
   replay them.** A small change in `src/sensors/daemon.c`, not made.
-- **Loaded CPU: PENDING.** The same measurement with all four cores busy.
+- **Loaded CPU: not measured.** We never ran this with all four cores busy, so every timing number
+  here is for an idle Pi only.
 
 ### Sample → durable
 
@@ -76,13 +77,15 @@ by the next `fsync`, so the worst-case time to durable is the longest gap betwee
 - 2,880 `fsync`s in 48 h; gaps p50 60.004 s, p99 60.037 s, max **60.049 s**. Target (#2): p99 ≤ 61 s,
   by design. Met. Anything not yet synced is at risk in a power cut: at most about 60 s of data.
 
-### Event → detection: PENDING
+### Event → detection
 
-`kill -9` of each child 20 times, idle and loaded: kill → `dskyd` logs `died` → restarted → first
-new sample. From the soak, one of each so far: `kill -9 cloudd` was detected in the same millisecond,
+**These are single examples, not a distribution.** The planned series (`kill -9` of each child 20
+times, idle and loaded) was not run. From the soak: `kill -9 cloudd` was detected in the same millisecond,
 restarted after the designed 1.0 s backoff, and reconnected to storage 1 ms after that; a 10-minute hang of
 `cloudd` turned the verdict UNKNOWN **7 s** after it began (`fusiond` checks every 30 s, so the
-design bound is about 30 s plus 3 missed samples).
+design bound is about 30 s plus 3 missed samples). Rehearsal 2 (30 min, live sensors) added one
+`kill -9` each of `cloudd`, `stored` and `fusiond`: each was detected and restarted, and the sensors
+reconnected.
 
 ## Domain metric: sustained sample rate with drop accounting
 
@@ -125,8 +128,38 @@ moon. Targets (#12): ≤ 0.1° and ≤ 0.5°. Met.
 
 ## Fault-injection results
 
-**PENDING:** each row of the failure-mode table in `DESIGN.md`, with what we injected, what happened,
-and the log line. From the soak, so far:
+Where each of the 13 rows of the failure-mode table in `DESIGN.md` stands:
+
+**Tested on the Pi, live sensors:**
+- **Child crash (`kill -9`):** in the soak (2026-12-06 22:52: `cloudd` restarted after the 1 s
+  backoff with `dropped=0`, log below) and in rehearsal 2 (`cloudd`, `stored`, `fusiond`).
+- **Slow leak:** 49 hourly heartbeats in the soak, RSS flat (one 4 KiB step in `dskyd`; see Resource
+  footprint).
+- **Saturated reading:** a flashlight on 2026-12-08 gave one reading marked not VALID; the automatic
+  range recovered within 20 s.
+- **`stored` crash recovery:** the M3 checkpoint, using `kill -9` of `stored` and a provoked torn
+  tail, not a real power cut (`docs/m3-checkpoint.md`).
+
+**Tested, but the system behaves differently from `DESIGN.md`:**
+- **Hung sensor program (`kill -STOP`):** the design says `dskyd` kills a program that goes 20 s
+  without a liveness byte. That was never built (`README.md`: no hang detection). In the soak's
+  10-minute pause of `cloudd`, nothing was killed; instead the data went stale and the verdict went
+  UNKNOWN after 7 s, and it recovered by itself when the pause ended (log below).
+
+**Tested by our test programs, with fake child programs (labeled, not live sensors):**
+- **Sensor absent:** `supertest` on the Pi runs `dskyd` with a fake child that exits like a sensor
+  program with its chip unplugged. `dskyd` logs `absent`, doesn't restart it fast, doesn't call it a
+  storm, and its heartbeat says `DEAD`. A real pulled jumper was not tried.
+- **`dskyd` crash:** `supertest` kills `dskyd` and checks its children go down with it
+  (`PR_SET_PDEATHSIG`), so a restarted `dskyd` starts a clean tree. Passed on the Pi (29/0).
+- **Restart storm:** only the decision rule is tested (`tests/test_policy.c`), not a live run.
+- **`dsq` with `fusiond` down:** `tests/test_status.c` checks exit code 2 and
+  `state: UNKNOWN (hub not reporting)` (the design's wording was "hub down").
+
+**Not tested:** I2C bus lost (all sensors), dew on the IR window, read-only or nearly full disk, and
+booting offline with no clock.
+
+Log excerpts from the soak's two injected faults:
 
 ```
 2026-12-06T22:52:26-0700 77325.26 inject[5957] WARN PROVOKED fault=kill9 target=cloudd pid=5149
@@ -142,12 +175,17 @@ and the log line. From the soak, so far:
 
 ## Mechanism comparisons
 
-**PENDING.** E: `kill -9` of every child, 20 times, idle and loaded. D: crash recovery after `kill -9`
-of `stored` mid-write, and what we didn't do (the power-cut series and the `fsync` interval sweep).
+- **E (separate processes + supervisor):** shown by single examples: the soak's `kill -9` and
+  10-minute pause of `cloudd`, the three kills in rehearsal 2, and `supertest`. In every case only the
+  faulted program was affected and the rest kept running. The planned 20× `kill -9` of every child,
+  idle and loaded, was not run, so there is no restart-time distribution.
+- **D (crash-consistent storage):** shown by the M3 checkpoint (`kill -9` of `stored` and a provoked
+  torn tail: every record written before the crash survived, and recovery cut exactly the 20 junk
+  bytes, nothing more) and by the soak's 2,880 `fsync`s at a
+  fixed 60 s, with 0 CRC failures and 0 gaps. The 20-trial real power-cut series and the sweep of
+  different `fsync` intervals were not run.
 
 ## Limitations
-
-**PENDING, in full.** Already certain:
 
 - **No accuracy against the real sky.** The soak was indoors; its night verdicts ("POOR, overcast":
   the IR sensor saw a warm ceiling) show the pipeline working, not that it judges a sky correctly.
@@ -155,3 +193,14 @@ of `stored` mid-write, and what we didn't do (the power-cut series and the `fsyn
 - **The soak ran before automatic range.** The current `skyd` has unit tests and 19 minutes live
   behind it, not 48 hours.
 - **The catch-up burst after a hang** (above) is unfixed.
+- **No loaded-CPU run.** Every timing number is for an idle Pi.
+- **No 20× `kill -9` series.** Restart and detection times are single examples, not distributions.
+- **No power-cut series or `fsync` interval sweep.** Crash recovery is shown with `kill -9`, not by
+  pulling the plug.
+- **Failure-table rows not tested live:** I2C bus lost, dew on the IR window, read-only or nearly full
+  disk, offline boot with no clock. Sensor absent, `dskyd` crash and restart storm were tested only with
+  fake child programs or unit tests. Hang detection in `dskyd` was designed but never built.
+- **The dark floor wasn't measured:** we don't know how dark a sky the light sensor can tell apart
+  with the sensor sealed at maximum sensitivity.
+- **No humidity correction** for the IR reading yet; it needs real outdoor nights to fit.
+- **2 `envd` readings with BME280 reset values**, cause not found (see Domain metric).
