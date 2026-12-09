@@ -37,9 +37,13 @@ and is not required to work in this repo.)
 - **Next action: finish D3 (M4 + M5 + M6), due Wed 2026-12-09**, per [`docs/d3-plan.md`](docs/d3-plan.md)
   (it replaced the step lists in `docs/m4-plan.md`). **The 48-hour soak is done** (2026-12-06 →
   2026-12-08 on `darksky.local`; raw files in [`soak/2026-12-06/`](soak/2026-12-06/)), and `skyd` got
-  automatic range after it. **Still to do:** `EVALUATION.md` (still a skeleton), M4/M5 transcripts copied
-  into `transcripts/<partner>/` (the latest copies are M3, 2026-10-28), each partner's PROMPTLOG and
-  REFLECTION, the M5 tar. Hardware-log §3–4 are open and §5 is partial. **M3 met 2026-10-28**
+  automatic range after it (not soaked; documented). **No more test runs** (Nick's call, 2026-12-08):
+  the scripted loaded-CPU / 20× `kill -9` run, the power-cut and `fsync` sweeps, and the sealed dark
+  floor are not happening, and are written up as limitations. `EVALUATION.md` is written from the soak
+  data (`tools/soak_stats.py`, plots in `docs/eval/`); its PENDING spots are being turned into
+  limitations. Nick's M4/M5 transcript is in `transcripts/nick/2026-12-08-m4-m5/`. **Still to do:**
+  `EVALUATION.md` PENDING spots, each partner's PROMPTLOG and REFLECTION, a last transcript re-copy, the
+  M5 tar. Hardware-log §3–4 are open and §5 is partial. **M3 met 2026-10-28**
   ([`docs/m3-checkpoint.md`](docs/m3-checkpoint.md)).
 - **Open gap:** the problem memo names an archetype, not a named individual. Outreach to the
   Northern Colorado Astronomical Society / CSU astronomy faculty still pending.
